@@ -1,0 +1,2581 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🏫 더키샘의 학급툴킷</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons for Beautiful UI -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts Inter & Nanum Gothic -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Nanum+Gothic:wght@400;700;800&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            font-family: 'Inter', 'Nanum Gothic', sans-serif;
+        }
+        /* Custom Thin Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        /* Pop Animation for Random Picker & Done Alerts */
+        @keyframes popIn {
+            0% { transform: scale(0.3); opacity: 0; }
+            50% { transform: scale(1.1); }
+            70% { transform: scale(0.95); }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .pop-animation {
+            animation: popIn 0.5s ease-out forwards;
+        }
+        /* Placeholder for rich text editor */
+        #note-editor:empty:before {
+            content: attr(placeholder);
+            color: #cbd5e1;
+            display: block;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen flex flex-col selection:bg-blue-200">
+
+    <!-- Loading Screen -->
+    <div id="loadingScreen" class="fixed inset-0 bg-gray-900 bg-opacity-95 z-50 flex flex-col items-center justify-center transition-all duration-500">
+        <div class="relative flex items-center justify-center">
+            <div class="w-20 h-20 border-4 border-yellow-400 border-t-transparent rounded-full animate-spin"></div>
+            <span class="absolute text-2xl">🏫</span>
+        </div>
+        <h1 class="text-white text-xl font-bold mt-6 tracking-wide animate-pulse">더키샘의 학급툴킷 로딩 중...</h1>
+        <p class="text-gray-400 text-sm mt-2">오늘도 활기찬 하루를 함께 시작해요!</p>
+    </div>
+
+    <!-- Background Confetti Canvas for Random Picker & Done submissions -->
+    <canvas id="confettiCanvas" class="fixed inset-0 pointer-events-none z-40 hidden"></canvas>
+
+    <!-- Navigation & Header -->
+    <header class="bg-white shadow-md sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16">
+                <!-- Logo -->
+                <div class="flex items-center space-x-2 cursor-pointer" onclick="switchTab('timetable')">
+                    <span class="text-2xl sm:text-3xl">🏫</span>
+                    <span class="text-lg sm:text-xl font-extrabold text-slate-800 tracking-tight">더키샘의 학급툴킷</span>
+                </div>
+                <!-- Desktop Tabs -->
+                <nav class="flex space-x-1 overflow-x-auto py-1 sm:space-x-2">
+                    <button onclick="switchTab('timetable')" id="tab-timetable" class="tab-btn shrink-0 px-2.5 py-2 text-sm sm:text-base font-semibold rounded-lg text-blue-600 border-b-2 border-blue-600 transition-all duration-200 flex items-center space-x-1">
+                        <span>🗓️</span> <span class="hidden sm:inline">시간표</span>
+                    </button>
+                    <button onclick="switchTab('picker')" id="tab-picker" class="tab-btn shrink-0 px-2.5 py-2 text-sm sm:text-base font-semibold rounded-lg text-gray-500 border-b-2 border-transparent hover:text-slate-800 transition-all duration-200 flex items-center space-x-1">
+                        <span>🎲</span> <span class="hidden sm:inline">랜덤뽑기</span>
+                    </button>
+                    <button onclick="switchTab('notepad')" id="tab-notepad" class="tab-btn shrink-0 px-2.5 py-2 text-sm sm:text-base font-semibold rounded-lg text-gray-500 border-b-2 border-transparent hover:text-slate-800 transition-all duration-200 flex items-center space-x-1">
+                        <span>📝</span> <span class="hidden sm:inline">메모장</span>
+                    </button>
+                    <button onclick="switchTab('timer')" id="tab-timer" class="tab-btn shrink-0 px-2.5 py-2 text-sm sm:text-base font-semibold rounded-lg text-gray-500 border-b-2 border-transparent hover:text-slate-800 transition-all duration-200 flex items-center space-x-1">
+                        <span>⏳</span> <span class="hidden sm:inline">타이머</span>
+                    </button>
+                    <button onclick="switchTab('dahaenni')" id="tab-dahaenni" class="tab-btn shrink-0 px-2.5 py-2 text-sm sm:text-base font-semibold rounded-lg text-gray-500 border-b-2 border-transparent hover:text-slate-800 transition-all duration-200 flex items-center space-x-1">
+                        <span class="relative">✅<span class="absolute -top-1 -right-1 w-2 h-2 bg-rose-500 rounded-full"></span></span> <span class="font-bold">다했니 다했어요</span>
+                    </button>
+                </nav>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="flex-grow max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8">
+
+        <!-- ==============================================
+             1. TIMETABLE SECTION (시간표)
+             ============================================== -->
+        <section id="sect-timetable" class="tab-content block">
+            <div class="bg-white rounded-3xl shadow-lg p-6 transition-all duration-300 border border-gray-100">
+                <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-6 gap-4">
+                    <div>
+                        <h2 class="text-2xl font-bold text-slate-800 flex items-center gap-2">
+                            <span>🗓️</span> 우리 반 주간 시간표
+                        </h2>
+                        <p class="text-sm text-gray-500 mt-1">설정 모드에서 방향키(↑↓←→)로 엑셀처럼 자유롭게 이동 및 일괄 편집이 가능합니다.</p>
+                    </div>
+                    <div class="flex flex-wrap gap-2 w-full sm:w-auto">
+                        <button onclick="toggleTimetableMode()" id="timetable-mode-btn" class="flex-1 sm:flex-initial bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-4 py-2 rounded-xl shadow-md flex items-center justify-center gap-2 transition-all">
+                            <i class="fa-solid fa-gear"></i> <span id="timetable-mode-text">설정 모드 켜기</span>
+                        </button>
+                        <button onclick="confirmResetTimetable()" class="flex-1 sm:flex-initial bg-rose-500 hover:bg-rose-600 text-white font-semibold px-4 py-2 rounded-xl shadow-md flex items-center justify-center gap-2 transition-all">
+                            <i class="fa-solid fa-trash-can"></i> 전체 비우기
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Bulk Editing Bar -->
+                <div id="bulk-edit-bar" class="hidden bg-yellow-50 border-2 border-yellow-200 rounded-2xl p-4 mb-4 flex-col md:flex-row md:items-center justify-between gap-4 transition-all">
+                    <div class="flex flex-wrap items-center gap-3">
+                        <span class="text-sm font-bold text-yellow-800">⚡ 일괄 설정 도구:</span>
+                        <div class="flex items-center gap-2">
+                            <button onclick="selectAllTimetable(true)" class="bg-white hover:bg-gray-100 border text-xs px-2.5 py-1.5 rounded-lg font-semibold text-slate-700">전체 선택</button>
+                            <button onclick="selectAllTimetable(false)" class="bg-white hover:bg-gray-100 border text-xs px-2.5 py-1.5 rounded-lg font-semibold text-slate-700">해제</button>
+                        </div>
+                        <div class="h-4 w-[1px] bg-yellow-200 hidden md:block"></div>
+                        <div class="flex items-center gap-1.5">
+                            <span class="text-xs font-bold text-gray-500">글자색:</span>
+                            <button onclick="bulkChangeColor('text-slate-800')" class="w-6 h-6 rounded-full bg-slate-800 border-2 border-white shadow-sm hover:scale-110 transition"></button>
+                            <button onclick="bulkChangeColor('text-blue-600')" class="w-6 h-6 rounded-full bg-blue-600 border-2 border-white shadow-sm hover:scale-110 transition"></button>
+                            <button onclick="bulkChangeColor('text-rose-600')" class="w-6 h-6 rounded-full bg-rose-600 border-2 border-white shadow-sm hover:scale-110 transition"></button>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button onclick="bulkToggleLock(true)" class="bg-slate-700 hover:bg-slate-800 text-white text-xs px-3 py-1.5 rounded-lg font-semibold flex items-center gap-1">
+                            <i class="fa-solid fa-lock"></i> 자물쇠 잠금
+                        </button>
+                        <button onclick="bulkToggleLock(false)" class="bg-slate-400 hover:bg-slate-500 text-white text-xs px-3 py-1.5 rounded-lg font-semibold flex items-center gap-1">
+                            <i class="fa-solid fa-unlock"></i> 잠금 해제
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Grid Wrapper -->
+                <div class="overflow-x-auto rounded-2xl border border-gray-200">
+                    <table class="w-full border-collapse text-center min-w-[650px]">
+                        <thead>
+                            <tr class="bg-yellow-200 text-yellow-900 border-b-2 border-yellow-300">
+                                <th class="py-4 font-bold w-[10%] border-r border-yellow-300">교시</th>
+                                <th class="py-4 font-bold w-[18%] border-r border-yellow-300">월 (Mon)</th>
+                                <th class="py-4 font-bold w-[18%] border-r border-yellow-300">화 (Tue)</th>
+                                <th class="py-4 font-bold w-[18%] border-r border-yellow-300">수 (Wed)</th>
+                                <th class="py-4 font-bold w-[18%] border-r border-yellow-300">목 (Thu)</th>
+                                <th class="py-4 font-bold w-[18%]">금 (Fri)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="timetable-tbody">
+                            <!-- Injected dynamically -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==============================================
+             2. RANDOM PICKER SECTION (랜덤뽑기)
+             ============================================== -->
+        <section id="sect-picker" class="tab-content hidden">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Picker Input Panel -->
+                <div class="bg-white rounded-3xl shadow-lg p-6 border border-gray-100 flex flex-col justify-between">
+                    <div>
+                        <h2 class="text-2xl font-bold text-slate-800 flex items-center gap-2 mb-4">
+                            <span>🎲</span> 랜덤 추첨 번호판
+                        </h2>
+                        <div class="space-y-4">
+                            <div>
+                                <label class="block text-sm font-semibold text-gray-600 mb-1">시작 번호</label>
+                                <input type="number" id="picker-start" value="1" min="1" oninput="initRandomPickerGrid()" class="w-full p-3 border-2 border-gray-200 rounded-xl focus:outline-none focus:border-emerald-500 transition">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-semibold text-gray-600 mb-1">끝 번호</label>
+                                <input type="number" id="picker-end" value="30" min="1" oninput="initRandomPickerGrid()" class="w-full p-3 border-2 border-gray-200 rounded-xl focus:outline-none focus:border-emerald-500 transition">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-semibold text-gray-600 mb-1">한 번에 뽑을 개수</label>
+                                <input type="number" id="picker-count" value="1" min="1" class="w-full p-3 border-2 border-gray-200 rounded-xl focus:outline-none focus:border-emerald-500 transition">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mt-6 space-y-2">
+                        <button onclick="drawNumbers()" class="w-full bg-emerald-500 hover:bg-emerald-600 text-white font-bold py-4 rounded-xl shadow-lg shadow-emerald-200 flex items-center justify-center gap-2 text-lg transform hover:-translate-y-0.5 active:translate-y-0 transition">
+                            <i class="fa-solid fa-gift"></i> 무작위 번호 뽑기!
+                        </button>
+                        <button onclick="resetPickerHistory()" class="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold py-2.5 rounded-xl flex items-center justify-center gap-2 text-sm transition">
+                            <i class="fa-solid fa-rotate-left"></i> 뽑기 현황 초기화
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Picker Big Screen & Grid View -->
+                <div class="lg:col-span-2 flex flex-col gap-6">
+                    <!-- Big Screen Display -->
+                    <div class="bg-gradient-to-tr from-slate-900 to-indigo-950 rounded-3xl p-8 flex flex-col items-center justify-center relative overflow-hidden min-h-[250px] shadow-lg text-center">
+                        <div class="absolute top-4 left-4 bg-indigo-500 bg-opacity-20 text-indigo-300 font-semibold text-xs px-3 py-1 rounded-full border border-indigo-500/20">추첨 전광판</div>
+                        <div id="picker-display" class="text-white text-5xl sm:text-7xl font-extrabold select-none transition-transform tracking-tight leading-tight">
+                            대기 중... 🎲
+                        </div>
+                    </div>
+
+                    <!-- Grid of Numbers Tracker -->
+                    <div class="bg-white rounded-3xl shadow-lg p-6 border border-gray-100 flex-grow">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="text-lg font-bold text-slate-800">전체 번호 및 당첨 현황</h3>
+                            <span class="text-xs text-emerald-600 bg-emerald-50 font-bold px-2.5 py-1 rounded-lg">초록색: 대기 / 회색취소선: 뽑힘</span>
+                        </div>
+                        <div id="picker-grid" class="grid grid-cols-5 sm:grid-cols-10 gap-2 max-h-[220px] overflow-y-auto pr-2">
+                            <!-- Interactive Grid will render dynamically -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==============================================
+             3. NOTEPAD SECTION (메모장)
+             ============================================== -->
+        <section id="sect-notepad" class="tab-content hidden">
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-6 bg-white rounded-3xl shadow-lg border border-gray-100 overflow-hidden min-h-[580px]">
+                
+                <!-- Notes Sidebar -->
+                <div id="notepad-sidebar" class="col-span-1 border-r border-gray-100 bg-slate-50 p-4 flex flex-col justify-between hidden md:flex">
+                    <div>
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="text-base font-bold text-slate-800">내 메모 목록</h3>
+                            <button onclick="createNewNote()" class="bg-blue-100 hover:bg-blue-200 text-blue-600 p-2 rounded-lg transition" title="새 메모 생성">
+                                <i class="fa-solid fa-plus text-sm"></i>
+                            </button>
+                        </div>
+                        <div id="notes-list" class="space-y-2 overflow-y-auto max-h-[420px] pr-1">
+                            <!-- Notes item injected dynamically -->
+                        </div>
+                    </div>
+                    <div class="pt-4 border-t border-slate-200">
+                        <p class="text-xs text-gray-400">작성한 모든 메모는 기기에 즉시 자동 저장됩니다.</p>
+                    </div>
+                </div>
+
+                <!-- Editor Space -->
+                <div class="col-span-1 md:col-span-3 p-6 flex flex-col justify-between h-full">
+                    <!-- Mobile Toggle Sidebar and Title Toolbar bar -->
+                    <div class="flex items-center justify-between gap-2 border-b border-gray-100 pb-4 mb-4">
+                        <div class="flex items-center gap-2">
+                            <button onclick="toggleMobileNotesSidebar()" class="md:hidden bg-slate-100 hover:bg-slate-200 text-slate-600 p-2 rounded-lg transition" title="메모 목록">
+                                <i class="fa-solid fa-bars"></i>
+                            </button>
+                            <input type="text" id="note-title-input" oninput="onNoteTitleInput()" class="text-lg sm:text-xl font-bold text-slate-800 bg-transparent focus:outline-none placeholder-gray-300 w-full" placeholder="제목 없는 메모">
+                        </div>
+                        <button onclick="deleteCurrentNote()" class="text-rose-500 hover:bg-rose-50 hover:text-rose-600 p-2.5 rounded-xl transition" title="메모 삭제">
+                            <i class="fa-solid fa-trash-can"></i>
+                        </button>
+                    </div>
+
+                    <!-- Editor Ribbon Toolbar -->
+                    <div class="flex flex-wrap items-center gap-1.5 p-1.5 bg-slate-50 rounded-xl mb-4 border border-slate-100">
+                        <button onmousedown="event.preventDefault(); execFormat('bold')" class="editor-btn p-1.5 rounded-lg text-slate-600 hover:bg-slate-200" title="진하게"><i class="fa-solid fa-bold"></i></button>
+                        <button onmousedown="event.preventDefault(); execFormat('italic')" class="editor-btn p-1.5 rounded-lg text-slate-600 hover:bg-slate-200" title="기울임"><i class="fa-solid fa-italic"></i></button>
+                        <button onmousedown="event.preventDefault(); execFormat('underline')" class="editor-btn p-1.5 rounded-lg text-slate-600 hover:bg-slate-200" title="밑줄"><i class="fa-solid fa-underline"></i></button>
+                        <button onmousedown="event.preventDefault(); execFormat('strikeThrough')" class="editor-btn p-1.5 rounded-lg text-slate-600 hover:bg-slate-200" title="취소선"><i class="fa-solid fa-strikethrough"></i></button>
+                        
+                        <span class="w-[1px] h-6 bg-slate-200 mx-1"></span>
+
+                        <!-- Font Size Selector -->
+                        <select onchange="execFormat('fontSize', this.value); this.selectedIndex=0" onmousedown="event.preventDefault();" class="bg-white border text-xs rounded-lg p-1 text-slate-600 focus:outline-none">
+                            <option value="" disabled selected>크기</option>
+                            <option value="1">매우 작게</option>
+                            <option value="2">작게</option>
+                            <option value="3">보통</option>
+                            <option value="4">약간 크게</option>
+                            <option value="5">크게</option>
+                            <option value="6">매우 크게</option>
+                        </select>
+
+                        <span class="w-[1px] h-6 bg-slate-200 mx-1"></span>
+
+                        <!-- Color pickers -->
+                        <div class="flex items-center gap-1">
+                            <span class="text-[10px] text-gray-400 font-bold">글자:</span>
+                            <div class="flex gap-0.5">
+                                <button onmousedown="event.preventDefault(); execFormat('foreColor', '#1e293b')" class="w-4 h-4 rounded bg-slate-800 border hover:scale-110" title="검정"></button>
+                                <button onmousedown="event.preventDefault(); execFormat('foreColor', '#ef4444')" class="w-4 h-4 rounded bg-red-500 border hover:scale-110" title="빨강"></button>
+                                <button onmousedown="event.preventDefault(); execFormat('foreColor', '#3b82f6')" class="w-4 h-4 rounded bg-blue-500 border hover:scale-110" title="파랑"></button>
+                                <button onmousedown="event.preventDefault(); execFormat('foreColor', '#10b981')" class="w-4 h-4 rounded bg-emerald-500 border hover:scale-110" title="초록"></button>
+                                <button onmousedown="event.preventDefault(); execFormat('foreColor', '#f59e0b')" class="w-4 h-4 rounded bg-amber-500 border hover:scale-110" title="노랑"></button>
+                                <button onmousedown="event.preventDefault(); execFormat('foreColor', '#8b5cf6')" class="w-4 h-4 rounded bg-violet-500 border hover:scale-110" title="보라"></button>
+                                <button onmousedown="event.preventDefault(); execFormat('foreColor', '#ec4899')" class="w-4 h-4 rounded bg-pink-500 border hover:scale-110" title="분홍"></button>
+                            </div>
+                        </div>
+
+                        <span class="w-[1px] h-6 bg-slate-200 mx-1"></span>
+
+                        <div class="flex items-center gap-1">
+                            <span class="text-[10px] text-gray-400 font-bold">형광펜:</span>
+                            <div class="flex gap-0.5">
+                                <button onmousedown="event.preventDefault(); execFormat('hiliteColor', '#ffffff')" class="w-4 h-4 rounded bg-white border hover:scale-110" title="지우기"></button>
+                                <button onmousedown="event.preventDefault(); execFormat('hiliteColor', '#fef08a')" class="w-4 h-4 rounded bg-yellow-200 border hover:scale-110" title="노랑형광"></button>
+                                <button onmousedown="event.preventDefault(); execFormat('hiliteColor', '#bbf7d0')" class="w-4 h-4 rounded bg-green-200 border hover:scale-110" title="초록형광"></button>
+                                <button onmousedown="event.preventDefault(); execFormat('hiliteColor', '#bfdbfe')" class="w-4 h-4 rounded bg-blue-200 border hover:scale-110" title="파랑형광"></button>
+                                <button onmousedown="event.preventDefault(); execFormat('hiliteColor', '#fbcfe8')" class="w-4 h-4 rounded bg-pink-200 border hover:scale-110" title="분홍형광"></button>
+                                <button onmousedown="event.preventDefault(); execFormat('hiliteColor', '#fbc5c5')" class="w-4 h-4 rounded bg-red-200 border hover:scale-110" title="빨강형광"></button>
+                                <button onmousedown="event.preventDefault(); execFormat('hiliteColor', '#ddd6fe')" class="w-4 h-4 rounded bg-purple-200 border hover:scale-110" title="보라형광"></button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Content Editable Field -->
+                    <div id="note-editor" contenteditable="true" oninput="onNoteContentInput()" class="flex-grow p-4 bg-slate-50 border border-slate-100 rounded-2xl focus:outline-none overflow-y-auto max-h-[360px] min-h-[300px]" placeholder="여기에 내용을 입력하고 상단 도구 상자로 다양하게 작성해 보세요."></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==============================================
+             4. TIMER SECTION (타이머)
+             ============================================== -->
+        <section id="sect-timer" class="tab-content hidden">
+            <div class="bg-white rounded-3xl shadow-lg p-8 border border-gray-100 max-w-2xl mx-auto flex flex-col justify-center min-h-[480px]">
+                <h2 class="text-2xl font-bold text-slate-800 flex items-center gap-2 mb-6 justify-center">
+                    <span>⏳</span> 집중 모드 타이머
+                </h2>
+
+                <!-- Input Setup Panel -->
+                <div id="timer-setup" class="space-y-6">
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="text-center">
+                            <label class="block text-sm font-bold text-gray-500 mb-2">분 (Minutes)</label>
+                            <input type="number" id="timer-min" min="0" max="180" value="10" class="w-full text-center text-4xl font-bold p-4 bg-slate-50 border-2 border-gray-200 rounded-2xl focus:outline-none focus:border-amber-500 focus:bg-white transition">
+                        </div>
+                        <div class="text-center">
+                            <label class="block text-sm font-bold text-gray-500 mb-2">초 (Seconds)</label>
+                            <input type="number" id="timer-sec" min="0" max="59" value="0" class="w-full text-center text-4xl font-bold p-4 bg-slate-50 border-2 border-gray-200 rounded-2xl focus:outline-none focus:border-amber-500 focus:bg-white transition">
+                        </div>
+                    </div>
+                    <button onclick="startTimerSetup()" class="w-full bg-amber-500 hover:bg-amber-600 text-white font-bold py-4 rounded-2xl shadow-lg shadow-amber-100 text-lg transition flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-play"></i> 타이머 실행하기
+                    </button>
+                </div>
+
+                <!-- Big Clock Display -->
+                <div id="timer-display-panel" class="hidden flex flex-col items-center justify-center space-y-6">
+                    <div id="timer-time" class="text-8xl sm:text-[120px] font-extrabold text-slate-800 tracking-tight tabular-nums transition-colors duration-300">
+                        10:00
+                    </div>
+
+                    <!-- Progress Bar Wrapper -->
+                    <div class="w-full bg-gray-100 h-5 rounded-full overflow-hidden shadow-inner border border-gray-100">
+                        <div id="timer-progress" class="bg-amber-500 h-full w-full rounded-full transition-all duration-1000 ease-linear"></div>
+                    </div>
+
+                    <!-- Action Control Buttons -->
+                    <div class="flex items-center gap-3 w-full">
+                        <button id="timer-play-pause-btn" onclick="toggleTimerPlay()" class="flex-1 bg-amber-500 hover:bg-amber-600 text-white font-bold py-3.5 rounded-xl shadow-md transition flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-pause" id="timer-play-icon"></i> <span id="timer-play-text">일시정지</span>
+                        </button>
+                        <button onclick="resetTimer()" class="flex-1 bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold py-3.5 rounded-xl transition flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-rotate-left"></i> 초기화
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==============================================
+             5. DAHANNI / DAHAESSEO SECTION (다했니 다했어요)
+             ============================================== -->
+        <section id="sect-dahaenni" class="tab-content hidden">
+            <div class="bg-white rounded-3xl shadow-lg p-6 border border-gray-100">
+                
+                <!-- Dual Mode Toggle Header -->
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between border-b pb-6 mb-6 gap-4">
+                    <div>
+                        <h2 class="text-2xl font-extrabold text-slate-800 flex items-center gap-2">
+                            <span>✅</span> 다했니 다했어요! <span class="text-xs bg-indigo-100 text-indigo-700 px-2.5 py-1 rounded-full font-medium">실시간 연동체험</span>
+                        </h2>
+                        <p class="text-sm text-gray-500 mt-1">선생님 모드에서 과제/알림을 내고, 학생 모드로 전환해 제출하는 과정을 직접 시뮬레이션 해보세요.</p>
+                    </div>
+                    
+                    <!-- Dynamic Mode Button Switcher -->
+                    <div class="inline-flex bg-slate-100 p-1.5 rounded-2xl border border-slate-200 self-start sm:self-center">
+                        <button id="dh-btn-teacher" onclick="switchDahaenniMode('teacher')" class="px-4 py-2 rounded-xl text-sm font-bold flex items-center gap-1.5 transition-all bg-white text-slate-800 shadow-sm">
+                            <span>🧑‍🏫</span> 선생님 (다했니)
+                        </button>
+                        <button id="dh-btn-student" onclick="switchDahaenniMode('student')" class="px-4 py-2 rounded-xl text-sm font-bold flex items-center gap-1.5 transition-all text-slate-500">
+                            <span>👶</span> 학생 (다했어요)
+                        </button>
+                    </div>
+                </div>
+
+                <!-- ==================== TEACHER MODE PANEL ==================== -->
+                <div id="dh-panel-teacher" class="space-y-8 block">
+                    <!-- Dashboard Statistics -->
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                        <div class="bg-indigo-50 border border-indigo-100 p-5 rounded-2xl flex items-center gap-4">
+                            <span class="text-3xl p-3 bg-indigo-100 text-indigo-600 rounded-xl">🎒</span>
+                            <div>
+                                <h4 class="text-xs font-bold text-indigo-400">학급 학생 명부</h4>
+                                <p class="text-xl font-bold text-indigo-900"><span id="dh-stat-students-count">0</span>명 등록됨</p>
+                            </div>
+                        </div>
+                        <div class="bg-amber-50 border border-amber-100 p-5 rounded-2xl flex items-center gap-4">
+                            <span class="text-3xl p-3 bg-amber-100 text-amber-600 rounded-xl">🍪</span>
+                            <div>
+                                <h4 class="text-xs font-bold text-amber-500">학급 이벤트 (쿠키)</h4>
+                                <p class="text-sm font-bold text-amber-900 truncate" id="dh-event-title-display">설정된 이벤트 없음</p>
+                                <p class="text-xs text-amber-700 font-bold" id="dh-event-progress-display">누적 0개</p>
+                            </div>
+                        </div>
+                        <div class="bg-rose-50 border border-rose-100 p-5 rounded-2xl flex items-center gap-4">
+                            <span class="text-3xl p-3 bg-rose-100 text-rose-600 rounded-xl">📝</span>
+                            <div>
+                                <h4 class="text-xs font-bold text-rose-400">발행된 과제 목록</h4>
+                                <p class="text-xl font-bold text-rose-900"><span id="dh-stat-tasks-count">0</span>개 진행 중</p>
+                            </div>
+                        </div>
+                        <div class="bg-emerald-50 border border-emerald-100 p-5 rounded-2xl flex items-center gap-4">
+                            <span class="text-3xl p-3 bg-emerald-100 text-emerald-600 rounded-xl">📢</span>
+                            <div>
+                                <h4 class="text-xs font-bold text-emerald-400">오늘의 알림장</h4>
+                                <p class="text-xl font-bold text-emerald-900"><span id="dh-stat-notices-count">0</span>건 배포됨</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Main Columns: Content and Lists -->
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <!-- Left Columns: Content Creation Form and Configuration -->
+                        <div class="lg:col-span-1 space-y-6">
+                            <!-- Quick Student Add & Classroom Goals -->
+                            <div class="bg-slate-50 p-5 rounded-2xl border border-slate-200">
+                                <h3 class="text-md font-bold text-slate-800 mb-3 flex items-center justify-between">
+                                    <span>👤 학생 관리 & 초대</span>
+                                    <button onclick="addMockStudent()" class="text-xs bg-indigo-600 text-white px-2.5 py-1.5 rounded-lg font-bold hover:bg-indigo-700 transition">학생 추가</button>
+                                </h3>
+                                <div class="max-h-[160px] overflow-y-auto space-y-1.5 pr-1" id="dh-teacher-students-list">
+                                    <!-- Student items injected dynamically -->
+                                </div>
+                            </div>
+
+                            <!-- Create New Item Panel -->
+                            <div class="bg-slate-50 p-5 rounded-2xl border border-slate-200 space-y-4">
+                                <h3 class="text-md font-bold text-slate-800 flex items-center gap-1.5"><i class="fa-solid fa-file-circle-plus text-indigo-500"></i> 콘텐츠 배포하기</h3>
+                                <div class="flex border-b border-slate-200">
+                                    <button onclick="switchCreatorTab('task')" id="cre-tab-task" class="flex-1 pb-2 text-sm font-bold text-center border-b-2 border-indigo-600 text-indigo-600">과제 출제</button>
+                                    <button onclick="switchCreatorTab('notice')" id="cre-tab-notice" class="flex-1 pb-2 text-sm font-bold text-center border-b-2 border-transparent text-slate-500">알림장 작성</button>
+                                    <button onclick="switchCreatorTab('check')" id="cre-tab-check" class="flex-1 pb-2 text-sm font-bold text-center border-b-2 border-transparent text-slate-500">체크리스트</button>
+                                </div>
+
+                                <!-- TASK FORM -->
+                                <div id="dh-form-task" class="space-y-3 block">
+                                    <div>
+                                        <label class="block text-xs font-bold text-slate-600 mb-1">과제 제목</label>
+                                        <input type="text" id="dh-input-task-title" placeholder="예) [수학] 익힘책 24~25쪽 풀기" class="w-full text-sm p-2 border rounded-lg focus:outline-none focus:border-indigo-500">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-bold text-slate-600 mb-1">상세 안내 사항</label>
+                                        <textarea id="dh-input-task-desc" rows="3" placeholder="완료 후 익힘책 사진을 찍어 제출해 주세요." class="w-full text-xs p-2 border rounded-lg focus:outline-none focus:border-indigo-500"></textarea>
+                                    </div>
+                                    <button onclick="createTaskByTeacher()" class="w-full bg-indigo-600 text-white font-bold py-2.5 rounded-xl text-xs hover:bg-indigo-700 transition">
+                                        과제 배포하기 (학생 전체 대상)
+                                    </button>
+                                </div>
+
+                                <!-- NOTICE FORM -->
+                                <div id="dh-form-notice" class="space-y-3 hidden">
+                                    <div>
+                                        <label class="block text-xs font-bold text-slate-600 mb-1">알림장 날짜/제목</label>
+                                        <input type="text" id="dh-input-notice-title" placeholder="오늘 날짜 또는 긴급 공지" class="w-full text-sm p-2 border rounded-lg focus:outline-none focus:border-indigo-500">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-bold text-slate-600 mb-1">알림장 내용</label>
+                                        <textarea id="dh-input-notice-desc" rows="3" placeholder="1. 수학 익힘책 24쪽 풀어오기&#10;2. 내일 체육복 지참" class="w-full text-xs p-2 border rounded-lg focus:outline-none focus:border-indigo-500"></textarea>
+                                    </div>
+                                    <button onclick="createNoticeByTeacher()" class="w-full bg-emerald-600 text-white font-bold py-2.5 rounded-xl text-xs hover:bg-emerald-700 transition">
+                                        알림장 전송 (Push 알림)
+                                    </button>
+                                </div>
+
+                                <!-- CHECKLIST FORM -->
+                                <div id="dh-form-check" class="space-y-3 hidden">
+                                    <div>
+                                        <label class="block text-xs font-bold text-slate-600 mb-1">체크리스트 명</label>
+                                        <input type="text" id="dh-input-check-title" placeholder="예) 구강검진 동의서 수합" class="w-full text-sm p-2 border rounded-lg focus:outline-none focus:border-indigo-500">
+                                    </div>
+                                    <button onclick="createChecklistByTeacher()" class="w-full bg-amber-500 text-white font-bold py-2.5 rounded-xl text-xs hover:bg-amber-600 transition">
+                                        체크리스트 생성 (교사용)
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Class Goal Event Form & Badge Admin -->
+                            <div class="bg-slate-50 p-5 rounded-2xl border border-slate-200 space-y-4">
+                                <h3 class="text-md font-bold text-slate-800 flex items-center gap-1.5"><i class="fa-solid fa-store text-amber-500"></i> 학급 쿠키 이벤트 & 배지 수여</h3>
+                                <div class="space-y-2">
+                                    <div class="flex gap-2">
+                                        <input type="text" id="dh-input-event-title" placeholder="이벤트명 (예: 신나는 교실 놀이)" class="flex-grow text-xs p-2 border rounded-lg focus:outline-none focus:border-indigo-500">
+                                        <input type="number" id="dh-input-event-goal" value="100" class="w-20 text-xs p-2 border rounded-lg text-center focus:outline-none">
+                                    </div>
+                                    <button onclick="setCookieEvent()" class="w-full bg-slate-700 text-white py-1.5 rounded-xl text-xs font-bold hover:bg-slate-800 transition">학급 공동 쿠키 목표 설정</button>
+                                </div>
+                                <div class="border-t pt-3">
+                                    <span class="text-xs font-bold text-slate-600 block mb-2">🎁 배지(Badge) 빠른 수여</span>
+                                    <div class="grid grid-cols-2 gap-2">
+                                        <button onclick="awardBadgeToAll('👑', '모범상')" class="bg-white border hover:bg-amber-50 p-1.5 rounded-lg text-[11px] font-bold text-slate-700">👑 모범상 수여</button>
+                                        <button onclick="awardBadgeToAll('⚡', '에너지 절약')" class="bg-white border hover:bg-yellow-50 p-1.5 rounded-lg text-[11px] font-bold text-slate-700">⚡ 에너지 수여</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Right Columns: Task Submission Status Board & Review Interface -->
+                        <div class="lg:col-span-2 space-y-6">
+                            <!-- Top Selector Tabs (과제 목록 / 알림장 현황 / 체크리스트 목록) -->
+                            <div class="flex gap-2 bg-slate-100 p-1 rounded-2xl border">
+                                <button onclick="switchTeacherReviewTab('tasks')" id="review-tab-tasks" class="flex-1 py-2 text-xs font-bold text-center rounded-xl transition bg-white text-slate-800 shadow-sm">과제 검사 대기</button>
+                                <button onclick="switchTeacherReviewTab('notices')" id="review-tab-notices" class="flex-1 py-2 text-xs font-bold text-center rounded-xl transition text-slate-500">알림장 수신현황</button>
+                                <button onclick="switchTeacherReviewTab('checks')" id="review-tab-checks" class="flex-1 py-2 text-xs font-bold text-center rounded-xl transition text-slate-500">체크리스트 기록</button>
+                            </div>
+
+                            <!-- REVIEW TASKS PANEL -->
+                            <div id="dh-review-tasks" class="space-y-4 block">
+                                <div id="dh-teacher-tasks-container" class="space-y-3">
+                                    <!-- Injected Dynamically -->
+                                </div>
+                            </div>
+
+                            <!-- REVIEW NOTICES PANEL -->
+                            <div id="dh-review-notices" class="space-y-4 hidden">
+                                <div id="dh-teacher-notices-container" class="space-y-3">
+                                    <!-- List of notices with readership status -->
+                                </div>
+                            </div>
+
+                            <!-- REVIEW CHECKS PANEL -->
+                            <div id="dh-review-checks" class="space-y-4 hidden">
+                                <div id="dh-teacher-checks-container" class="space-y-3">
+                                    <!-- Checked lists with checkbox matrix -->
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ==================== STUDENT MODE PANEL ==================== -->
+                <div id="dh-panel-student" class="space-y-6 hidden">
+                    <!-- Login / Invitation Selector -->
+                    <div class="bg-indigo-50 border border-indigo-100 p-5 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-4">
+                        <div class="flex items-center gap-3">
+                            <span class="text-3xl">🔑</span>
+                            <div>
+                                <h3 class="text-md font-bold text-slate-800">학생 통합 로그인</h3>
+                                <p class="text-xs text-indigo-700">체험을 원하는 학생의 초대코드를 입력하거나, 아래 선택기로 간편 로그인 하세요.</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2 w-full sm:w-auto">
+                            <select id="dh-student-login-select" onchange="onStudentLoginSelectChange()" class="p-2 border bg-white text-sm rounded-xl focus:ring-indigo-400 focus:outline-none">
+                                <!-- Dynamically populated student dropdown -->
+                            </select>
+                            <input type="text" id="dh-student-code-input" placeholder="초대코드" class="w-24 p-2 text-sm border bg-white rounded-xl text-center focus:ring-indigo-400 focus:outline-none font-bold">
+                            <button onclick="loginByStudentCode()" class="bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold px-4 py-2 rounded-xl transition">입장</button>
+                        </div>
+                    </div>
+
+                    <!-- Logged in Student Dashboard Area -->
+                    <div id="dh-student-dashboard" class="hidden space-y-6">
+                        <!-- Student Profile / Cookie status -->
+                        <div class="bg-gradient-to-r from-slate-800 to-indigo-900 text-white rounded-3xl p-6 shadow-xl flex flex-col md:flex-row justify-between items-center gap-6">
+                            <div class="flex items-center gap-4">
+                                <div class="w-16 h-16 bg-white bg-opacity-10 text-3xl rounded-2xl flex items-center justify-center border border-white/10" id="dh-student-avatar">
+                                    👶
+                                </div>
+                                <div>
+                                    <div class="flex items-center gap-2">
+                                        <h2 class="text-2xl font-bold" id="dh-student-name-display">예진이</h2>
+                                        <span class="text-xs bg-indigo-500/30 text-indigo-200 px-2.5 py-0.5 rounded-full border border-indigo-400/20" id="dh-student-code-display">초대코드: YJ56</span>
+                                    </div>
+                                    <p class="text-sm text-slate-300 mt-1">더키샘의 학급툴킷 '다했어요' 학생 전용 대시보드</p>
+                                </div>
+                            </div>
+                            
+                            <!-- Stat values -->
+                            <div class="flex items-center gap-6">
+                                <div class="text-center bg-white bg-opacity-5 p-4 rounded-2xl border border-white/5 min-w-[90px]">
+                                    <span class="block text-[10px] font-bold text-indigo-300">획득 쿠키</span>
+                                    <span class="text-2xl font-extrabold text-amber-400" id="dh-student-cookies-display">🍪 0개</span>
+                                </div>
+                                <div class="text-center bg-white bg-opacity-5 p-4 rounded-2xl border border-white/5 min-w-[90px]">
+                                    <span class="block text-[10px] font-bold text-indigo-300">내 배지</span>
+                                    <span class="text-2xl font-extrabold text-emerald-400" id="dh-student-badges-display">🎖️ 0개</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Class Progress Goal for Students -->
+                        <div class="bg-amber-50 border border-amber-100 p-5 rounded-2xl">
+                            <div class="flex justify-between items-center mb-2">
+                                <span class="text-xs font-bold text-amber-800 flex items-center gap-1"><i class="fa-solid fa-bullseye"></i> 학급 전체 쿠키 모으기 챌린지!</span>
+                                <span class="text-xs font-bold text-amber-900" id="dh-student-event-goal-text">0 / 100 🍪</span>
+                            </div>
+                            <div class="w-full bg-amber-200/50 h-4 rounded-full overflow-hidden shadow-inner">
+                                <div id="dh-student-event-progress" class="bg-amber-500 h-full w-0 rounded-full transition-all duration-700"></div>
+                            </div>
+                            <p class="text-[11px] text-amber-700 font-medium mt-2" id="dh-student-event-desc-text">목표 달성 시 이벤트를 시작합니다!</p>
+                        </div>
+
+                        <!-- Badges Grid View -->
+                        <div class="bg-slate-50 border border-slate-200 p-5 rounded-3xl" id="dh-student-badges-container">
+                            <h3 class="text-sm font-bold text-slate-800 mb-3">🏅 내가 받은 배지함</h3>
+                            <div id="dh-student-badges-list" class="flex flex-wrap gap-2">
+                                <!-- Badges display here -->
+                            </div>
+                        </div>
+
+                        <!-- Main Split Content: My Tasks / My Notices -->
+                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                            <!-- Left: Student Task Board -->
+                            <div class="bg-slate-50 border border-slate-200 p-5 rounded-3xl space-y-4">
+                                <h3 class="text-md font-bold text-slate-800 flex items-center gap-1.5"><i class="fa-solid fa-list-check text-rose-500"></i> 제출해야 할 과제</h3>
+                                <div id="dh-student-tasks-list" class="space-y-3">
+                                    <!-- Assignment cards specifically tailored for logged in student -->
+                                </div>
+                            </div>
+
+                            <!-- Right: Student Notice Board -->
+                            <div class="bg-slate-50 border border-slate-200 p-5 rounded-3xl space-y-4">
+                                <h3 class="text-md font-bold text-slate-800 flex items-center gap-1.5"><i class="fa-solid fa-bullhorn text-emerald-500"></i> 확인해야 할 알림장</h3>
+                                <div id="dh-student-notices-list" class="space-y-3">
+                                    <!-- Readership checks for notices -->
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Locked/No Selection Panel placeholder -->
+                    <div id="dh-student-no-auth" class="bg-slate-50 p-12 text-center rounded-3xl border-2 border-dashed border-slate-200">
+                        <span class="text-5xl">🔒</span>
+                        <h3 class="text-lg font-bold text-slate-700 mt-4">로그인 후 기능을 사용해 보세요</h3>
+                        <p class="text-xs text-gray-400 mt-1">상단 간편 선택이나 초대코드를 활용해 주십시오.</p>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Custom Modal: Confirmation Dialog for Timetable Delete -->
+    <div id="timetable-delete-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-gray-950/80 hidden px-4">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl transform transition-transform duration-300">
+            <div class="flex items-center gap-3 text-rose-500 mb-4">
+                <i class="fa-solid fa-circle-exclamation text-3xl"></i>
+                <h3 class="text-xl font-bold">시간표를 초기화하시겠습니까?</h3>
+            </div>
+            <p class="text-slate-600 text-sm mb-6 leading-relaxed">
+                시간표 전체 비우기 방식을 선택할 수 있습니다.<br>
+                <span class="font-bold text-slate-800">잠긴 자물쇠(🔒)</span> 처리된 칸을 그대로 유지할까요, 아니면 모두 깔끔하게 지울까요?
+            </p>
+            <div class="flex flex-col gap-2">
+                <button onclick="handleDeleteTimetable(true)" class="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold py-3 rounded-xl transition">
+                    🔒 잠금 지정 칸 남기고 비우기
+                </button>
+                <button onclick="handleDeleteTimetable(false)" class="w-full bg-rose-500 hover:bg-rose-600 text-white font-semibold py-3 rounded-xl transition">
+                    💥 잠금 상태 상관없이 전부 비우기
+                </button>
+                <button onclick="closeTimetableModal()" class="w-full border-2 border-gray-100 hover:bg-gray-50 text-gray-500 py-2.5 rounded-xl transition text-sm">
+                    취소
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // SANDBOX-SAFE STORAGE MANAGER (중요)
+        // 보안이 엄격한 iframe, 비공개 브라우저 환경에서
+        // localStorage 접근 에러가 발생해도 중단되지 않도록 방어하는 전용 헬퍼입니다.
+        // ==========================================
+        const StorageManager = {
+            memoryFallback: {},
+            getItem(key) {
+                try {
+                    const value = localStorage.getItem(key);
+                    if (value !== null) return value;
+                } catch(e) {
+                    console.warn(`LocalStorage 차단 감지 (메모리 백업 활용). Key: ${key}`, e);
+                }
+                return this.memoryFallback[key] || null;
+            },
+            setItem(key, value) {
+                try {
+                    localStorage.setItem(key, value);
+                    return;
+                } catch(e) {
+                    console.warn(`LocalStorage 차단 감지 (임시 세션 저장). Key: ${key}`, e);
+                }
+                this.memoryFallback[key] = value;
+            }
+        };
+
+        // Global variables and storage setups
+        let activeTab = 'timetable';
+        let timetableData = [];
+        let isTimetableEditMode = false;
+        
+        // Notepad state
+        let notes = [];
+        let currentNoteId = null;
+
+        // Timer State variables
+        let timerInterval = null;
+        let timerTotalSeconds = 0;
+        let timerRemainingSeconds = 0;
+        let timerState = 'idle'; // idle, running, paused
+        let audioCtx = null;
+        let alarmInterval = null;
+
+        // Timetable Navigation Indices
+        const DAYS = ['월', '화', '수', '목', '금'];
+        const PERIOD_COUNT = 6;
+
+        // ==========================================
+        // DAHANNI / DAHAESSEO STATE & MODES
+        // ==========================================
+        let dhActiveMode = 'teacher'; // 'teacher' or 'student'
+        let dhCreatorTab = 'task'; // 'task', 'notice', 'check'
+        let dhTeacherReviewTab = 'tasks'; // 'tasks', 'notices', 'checks'
+        let currentStudentId = null; // Logged in student ID
+
+        let dhStudents = [];
+        let dhTasks = [];
+        let dhNotices = [];
+        let dhChecklists = [];
+        let dhClassEvent = { title: "신나는 교실 놀이 칭찬 이벤트!", goal: 100 };
+
+        // Safe, non-blocking custom alert notification system instead of alert()
+        function showAlert(message, type = 'info') {
+            const toast = document.createElement('div');
+            toast.className = `fixed top-5 left-1/2 transform -translate-x-1/2 z-50 px-6 py-3 rounded-2xl shadow-2xl text-white font-semibold flex items-center gap-2 transition-all duration-300 opacity-0 -translate-y-4`;
+            
+            if (type === 'error') {
+                toast.classList.add('bg-rose-500');
+                toast.innerHTML = `<i class="fa-solid fa-circle-xmark"></i> ${message}`;
+            } else if (type === 'success') {
+                toast.classList.add('bg-emerald-500');
+                toast.innerHTML = `<i class="fa-solid fa-circle-check"></i> ${message}`;
+            } else {
+                toast.classList.add('bg-indigo-600');
+                toast.innerHTML = `<i class="fa-solid fa-circle-info"></i> ${message}`;
+            }
+            
+            document.body.appendChild(toast);
+            
+            setTimeout(() => {
+                toast.classList.remove('opacity-0', '-translate-y-4');
+            }, 10);
+            
+            setTimeout(() => {
+                toast.classList.add('opacity-0', '-translate-y-4');
+                setTimeout(() => {
+                    toast.remove();
+                }, 300);
+            }, 3000);
+        }
+
+        // Window load routines
+        window.onload = function() {
+            try {
+                initializeTimetableData();
+            } catch(e) {
+                console.error("Timetable Init Error:", e);
+            }
+
+            try {
+                initializeNotepad();
+            } catch(e) {
+                console.error("Notepad Init Error:", e);
+            }
+
+            try {
+                initRandomPickerGrid();
+            } catch(e) {
+                console.error("Picker Grid Init Error:", e);
+            }
+
+            try {
+                initDahaenniData();
+            } catch(e) {
+                console.error("Dahaenni State Init Error:", e);
+            }
+            
+            // Fade out Loading Screen
+            setTimeout(() => {
+                const loader = document.getElementById('loadingScreen');
+                if (loader) {
+                    loader.classList.add('opacity-0', 'pointer-events-none');
+                }
+            }, 600);
+        };
+
+        // Tab switcher
+        function switchTab(tabId) {
+            activeTab = tabId;
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('text-blue-600', 'border-blue-600');
+                btn.classList.add('text-gray-500', 'border-transparent');
+            });
+            document.querySelectorAll('.tab-content').forEach(content => {
+                content.classList.add('hidden');
+                content.classList.remove('block');
+            });
+
+            const activeBtn = document.getElementById(`tab-${tabId}`);
+            if (activeBtn) {
+                activeBtn.classList.remove('text-gray-500', 'border-transparent');
+                activeBtn.classList.add('text-blue-600', 'border-blue-600');
+            }
+            const activeSection = document.getElementById(`sect-${tabId}`);
+            if (activeSection) {
+                activeSection.classList.remove('hidden');
+                activeSection.classList.add('block');
+            }
+        }
+
+        // ==================================================
+        // 1. TIMETABLE LOGIC
+        // ==================================================
+        function initializeTimetableData() {
+            const saved = StorageManager.getItem('class_timetable_v2');
+            if (saved) {
+                try {
+                    timetableData = JSON.parse(saved);
+                } catch(e) {
+                    timetableData = [];
+                }
+            }
+            
+            if (!timetableData || timetableData.length === 0) {
+                timetableData = [];
+                for (let r = 0; r < PERIOD_COUNT; r++) {
+                    for (let c = 0; c < 5; c++) {
+                        timetableData.push({
+                            row: r,
+                            col: c,
+                            subject: '',
+                            color: 'text-slate-800',
+                            locked: false,
+                            selected: false
+                        });
+                    }
+                }
+                saveTimetable();
+            }
+            renderTimetable();
+        }
+
+        function saveTimetable() {
+            StorageManager.setItem('class_timetable_v2', JSON.stringify(timetableData));
+        }
+
+        function renderTimetable() {
+            const tbody = document.getElementById('timetable-tbody');
+            if (!tbody) return;
+            tbody.innerHTML = '';
+
+            for (let r = 0; r < PERIOD_COUNT; r++) {
+                const tr = document.createElement('tr');
+                tr.className = "border-b border-gray-100 hover:bg-slate-50/50 transition-colors";
+
+                // Period indicator cell
+                const tdPeriod = document.createElement('td');
+                tdPeriod.className = "py-4 font-bold bg-yellow-100 text-yellow-800 border-r border-gray-200 text-sm";
+                tdPeriod.textContent = `${r + 1}교시`;
+                tr.appendChild(tdPeriod);
+
+                // Five days cells
+                for (let c = 0; c < 5; c++) {
+                    const cellData = timetableData.find(item => item.row === r && item.col === c) || { row: r, col: c, subject: '', color: 'text-slate-800', locked: false, selected: false };
+                    const td = document.createElement('td');
+                    td.className = "p-2 border-r border-gray-100 relative align-middle min-h-[70px]";
+                    if (c === 4) td.className = "p-2 relative align-middle min-h-[70px]"; 
+
+                    if (isTimetableEditMode) {
+                        const wrapper = document.createElement('div');
+                        wrapper.className = "flex flex-col gap-1 items-center justify-center p-1 bg-slate-50 rounded-xl border border-dashed border-gray-300 relative";
+
+                        const topControl = document.createElement('div');
+                        topControl.className = "w-full flex items-center justify-between px-1 mb-1";
+                        
+                        const checkbox = document.createElement('input');
+                        checkbox.type = 'checkbox';
+                        checkbox.checked = cellData.selected || false;
+                        checkbox.className = "w-3.5 h-3.5 text-blue-600 rounded focus:ring-blue-500 cursor-pointer";
+                        checkbox.onchange = (e) => {
+                            cellData.selected = e.target.checked;
+                            saveTimetable();
+                        };
+
+                        const lockIconBtn = document.createElement('button');
+                        lockIconBtn.className = `text-xs transition-colors ${cellData.locked ? 'text-amber-500 hover:text-slate-400' : 'text-slate-300 hover:text-amber-500'}`;
+                        lockIconBtn.innerHTML = cellData.locked ? '<i class="fa-solid fa-lock"></i>' : '<i class="fa-solid fa-lock-open"></i>';
+                        lockIconBtn.onclick = () => {
+                            cellData.locked = !cellData.locked;
+                            saveTimetable();
+                            renderTimetable();
+                        };
+
+                        topControl.appendChild(checkbox);
+                        topControl.appendChild(lockIconBtn);
+                        wrapper.appendChild(topControl);
+
+                        const textarea = document.createElement('textarea');
+                        textarea.value = cellData.subject || '';
+                        textarea.className = `w-full text-center text-xs font-semibold p-1 border-0 focus:outline-none focus:ring-1 focus:ring-indigo-300 rounded bg-transparent resize-none h-[42px] ${cellData.color}`;
+                        textarea.placeholder = "-";
+                        textarea.dataset.row = r;
+                        textarea.dataset.col = c;
+                        textarea.oninput = (e) => {
+                            cellData.subject = e.target.value;
+                            saveTimetable();
+                        };
+
+                        textarea.onkeydown = (e) => {
+                            handleTimetableKeyboardNavigation(e, r, c);
+                        };
+
+                        wrapper.appendChild(textarea);
+                        td.appendChild(wrapper);
+
+                    } else {
+                        const container = document.createElement('div');
+                        container.className = "flex flex-col items-center justify-center min-h-[50px] relative p-1.5 group";
+                        
+                        const textSpan = document.createElement('span');
+                        textSpan.className = `font-bold text-sm break-all leading-tight ${cellData.color || 'text-slate-800'}`;
+                        textSpan.textContent = cellData.subject || '-';
+                        
+                        container.appendChild(textSpan);
+
+                        if (cellData.locked) {
+                            const lockBadge = document.createElement('span');
+                            lockBadge.className = "absolute bottom-0 right-0 text-[10px] text-amber-500 bg-amber-50 px-1 py-0.5 rounded border border-amber-100";
+                            lockBadge.innerHTML = '<i class="fa-solid fa-lock"></i>';
+                            container.appendChild(lockBadge);
+                        }
+
+                        td.appendChild(container);
+                    }
+
+                    tr.appendChild(td);
+                }
+
+                tbody.appendChild(tr);
+            }
+        }
+
+        function handleTimetableKeyboardNavigation(e, r, c) {
+            let nextR = r;
+            let nextC = c;
+
+            if (e.key === 'ArrowUp') {
+                nextR = Math.max(0, r - 1);
+                e.preventDefault();
+            } else if (e.key === 'ArrowDown') {
+                nextR = Math.min(PERIOD_COUNT - 1, r + 1);
+                e.preventDefault();
+            } else if (e.key === 'ArrowLeft') {
+                nextC = Math.max(0, c - 1);
+                e.preventDefault();
+            } else if (e.key === 'ArrowRight') {
+                nextC = Math.min(4, c + 1);
+                e.preventDefault();
+            } else {
+                return;
+            }
+
+            const targetInput = document.querySelector(`textarea[data-row='${nextR}'][data-col='${nextC}']`);
+            if (targetInput) {
+                targetInput.focus();
+                targetInput.select();
+            }
+        }
+
+        function toggleTimetableMode() {
+            isTimetableEditMode = !isTimetableEditMode;
+            const btn = document.getElementById('timetable-mode-btn');
+            const text = document.getElementById('timetable-mode-text');
+            const bulkBar = document.getElementById('bulk-edit-bar');
+
+            if (isTimetableEditMode) {
+                btn.className = "flex-1 sm:flex-initial bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-4 py-2 rounded-xl shadow-md flex items-center justify-center gap-2 transition-all";
+                text.textContent = "보기 모드로 저장";
+                if (bulkBar) {
+                    bulkBar.classList.remove('hidden');
+                    bulkBar.classList.add('flex');
+                }
+            } else {
+                btn.className = "flex-1 sm:flex-initial bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-4 py-2 rounded-xl shadow-md flex items-center justify-center gap-2 transition-all";
+                text.textContent = "설정 모드 켜기";
+                if (bulkBar) {
+                    bulkBar.classList.add('hidden');
+                    bulkBar.classList.remove('flex');
+                }
+                timetableData.forEach(item => item.selected = false);
+                saveTimetable();
+            }
+            renderTimetable();
+        }
+
+        function selectAllTimetable(state) {
+            timetableData.forEach(item => {
+                item.selected = state;
+            });
+            saveTimetable();
+            renderTimetable();
+        }
+
+        function bulkChangeColor(colorClass) {
+            const targets = timetableData.filter(item => item.selected);
+            if (targets.length === 0) {
+                showAlert("시간표 칸 내부의 체크박스를 하나 이상 켠 상태에서 색상을 클릭해 주세요!", "error");
+                return;
+            }
+            targets.forEach(item => {
+                item.color = colorClass;
+            });
+            saveTimetable();
+            renderTimetable();
+            showAlert("선택한 칸의 글자색을 성공적으로 변경했습니다.", "success");
+        }
+
+        function bulkToggleLock(lockState) {
+            const targets = timetableData.filter(item => item.selected);
+            if (targets.length === 0) {
+                showAlert("시간표 칸 내부의 체크박스를 하나 이상 켠 상태에서 설정해 주세요!", "error");
+                return;
+            }
+            targets.forEach(item => {
+                item.locked = lockState;
+            });
+            saveTimetable();
+            renderTimetable();
+            showAlert(lockState ? "선택한 칸을 잠금 처리했습니다." : "선택한 칸의 잠금을 해제했습니다.", "success");
+        }
+
+        function confirmResetTimetable() {
+            const modal = document.getElementById('timetable-delete-modal');
+            if (modal) modal.classList.remove('hidden');
+        }
+
+        function closeTimetableModal() {
+            const modal = document.getElementById('timetable-delete-modal');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        function handleDeleteTimetable(keepLocked) {
+            if (keepLocked) {
+                timetableData.forEach(item => {
+                    if (!item.locked) {
+                        item.subject = '';
+                        item.color = 'text-slate-800';
+                    }
+                });
+            } else {
+                timetableData.forEach(item => {
+                    item.subject = '';
+                    item.color = 'text-slate-800';
+                    item.locked = false;
+                });
+            }
+            saveTimetable();
+            renderTimetable();
+            closeTimetableModal();
+            showAlert("시간표가 성공적으로 정리되었습니다.", "success");
+        }
+
+        // ==================================================
+        // 2. RANDOM PICKER LOGIC
+        // ==================================================
+        let pickedNumbersHistory = [];
+
+        function initRandomPickerGrid() {
+            const startVal = document.getElementById('picker-start') ? document.getElementById('picker-start').value : "1";
+            const endVal = document.getElementById('picker-end') ? document.getElementById('picker-end').value : "30";
+            
+            const start = parseInt(startVal) || 1;
+            const end = parseInt(endVal) || 30;
+            const grid = document.getElementById('picker-grid');
+            if (!grid) return;
+            grid.innerHTML = '';
+
+            for (let i = start; i <= end; i++) {
+                const badge = document.createElement('div');
+                badge.id = `picker-num-${i}`;
+                
+                if (pickedNumbersHistory.includes(i)) {
+                    badge.className = "flex items-center justify-center p-2.5 bg-slate-100 text-slate-400 font-medium line-through border border-slate-200 rounded-lg text-sm";
+                } else {
+                    badge.className = "flex items-center justify-center p-2.5 bg-emerald-50 text-emerald-800 font-bold border border-emerald-100 rounded-lg text-sm transition-all shadow-sm";
+                }
+                badge.textContent = i;
+                grid.appendChild(badge);
+            }
+        }
+
+        function drawNumbers() {
+            const startVal = document.getElementById('picker-start') ? document.getElementById('picker-start').value : "1";
+            const endVal = document.getElementById('picker-end') ? document.getElementById('picker-end').value : "30";
+            const countVal = document.getElementById('picker-count') ? document.getElementById('picker-count').value : "1";
+
+            const start = parseInt(startVal);
+            const end = parseInt(endVal);
+            const count = parseInt(countVal);
+            const screen = document.getElementById('picker-display');
+
+            if (isNaN(start) || isNaN(end) || isNaN(count)) {
+                showAlert("추첨 숫자를 올바르게 채워 주세요.", "error");
+                return;
+            }
+
+            if (start > end) {
+                showAlert("시작 번호가 끝 번호보다 클 수 없습니다.", "error");
+                return;
+            }
+
+            let pool = [];
+            for (let i = start; i <= end; i++) {
+                if (!pickedNumbersHistory.includes(i)) {
+                    pool.push(i);
+                }
+            }
+
+            if (pool.length === 0) {
+                showAlert("더 이상 뽑을 번호가 없습니다! 현황을 초기화하고 다시 추첨하세요.", "error");
+                return;
+            }
+
+            const realCount = Math.min(count, pool.length);
+
+            // Fisher-Yates shuffle
+            for (let i = pool.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [pool[i], pool[j]] = [pool[j], pool[i]];
+            }
+
+            const selected = pool.slice(0, realCount);
+            
+            let rollCount = 0;
+            if (screen) {
+                screen.className = "text-yellow-400 text-5xl sm:text-7xl font-extrabold select-none";
+            }
+            
+            const rollInterval = setInterval(() => {
+                if (screen) {
+                    screen.textContent = Math.floor(Math.random() * (end - start + 1)) + start;
+                }
+                rollCount++;
+                if (rollCount > 15) {
+                    clearInterval(rollInterval);
+                    
+                    if (screen) {
+                        screen.textContent = selected.join(', ');
+                        screen.className = "text-emerald-400 text-6xl sm:text-8xl font-extrabold select-none pop-animation tracking-wide";
+                    }
+                    
+                    selected.forEach(num => {
+                        pickedNumbersHistory.push(num);
+                    });
+                    
+                    initRandomPickerGrid();
+                    triggerConfettiExplosion();
+                    showAlert("번호 추첨이 성공적으로 완료되었습니다!", "success");
+                }
+            }, 50);
+        }
+
+        function resetPickerHistory() {
+            pickedNumbersHistory = [];
+            const screen = document.getElementById('picker-display');
+            if (screen) {
+                screen.innerHTML = '대기 중... 🎲';
+                screen.className = "text-white text-5xl sm:text-7xl font-extrabold select-none";
+            }
+            initRandomPickerGrid();
+            showAlert("추첨 기록과 번호판 상태가 초기화되었습니다.", "success");
+        }
+
+        function triggerConfettiExplosion() {
+            const canvas = document.getElementById('confettiCanvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            canvas.classList.remove('hidden');
+
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+
+            const particles = [];
+            const colors = ['#f59e0b', '#10b981', '#3b82f6', '#ec4899', '#8b5cf6', '#ef4444', '#06b6d4'];
+
+            for (let i = 0; i < 160; i++) {
+                particles.push({
+                    x: canvas.width / 2,
+                    y: canvas.height / 2,
+                    vx: (Math.random() - 0.5) * 16,
+                    vy: (Math.random() - 0.6) * 16 - 5,
+                    size: Math.random() * 8 + 6,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    angle: Math.random() * Math.PI * 2,
+                    rotationSpeed: (Math.random() - 0.5) * 0.2,
+                    opacity: 1
+                });
+            }
+
+            let animationFrameId;
+            const startTime = Date.now();
+
+            function draw() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                let alive = false;
+
+                particles.forEach(p => {
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    p.vy += 0.25; 
+                    p.angle += p.rotationSpeed;
+                    p.opacity -= 0.008;
+
+                    if (p.opacity > 0) {
+                        alive = true;
+                        ctx.save();
+                        ctx.translate(p.x, p.y);
+                        ctx.rotate(p.angle);
+                        ctx.globalAlpha = p.opacity;
+                        ctx.fillStyle = p.color;
+                        ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size);
+                        ctx.restore();
+                    }
+                });
+
+                if (alive && (Date.now() - startTime < 3500)) {
+                    animationFrameId = requestAnimationFrame(draw);
+                } else {
+                    canvas.classList.add('hidden');
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+                }
+            }
+
+            draw();
+        }
+
+        // ==================================================
+        // 3. NOTEPAD LOGIC
+        // ==================================================
+        function initializeNotepad() {
+            const saved = StorageManager.getItem('class_notes_v2');
+            try {
+                if (saved) {
+                    notes = JSON.parse(saved);
+                }
+            } catch (e) {
+                notes = [];
+            }
+            
+            if (!notes || notes.length === 0) {
+                notes = [{
+                    id: 'note-default',
+                    title: '📝 첫 번째 학급 메모',
+                    content: '더키샘의 학급툴킷 메모장에 오신 것을 환영합니다! 이곳은 서식 지정을 지원하는 편리한 에디터입니다. 서식 도구를 사용해 예쁘게 작성해보세요.',
+                    updatedAt: Date.now()
+                }];
+                saveNotes();
+            }
+
+            renderNotesList();
+            if (notes.length > 0) {
+                selectNote(notes[0].id);
+            } else {
+                createNewNote();
+            }
+        }
+
+        function saveNotes() {
+            StorageManager.setItem('class_notes_v2', JSON.stringify(notes));
+        }
+
+        function renderNotesList() {
+            const container = document.getElementById('notes-list');
+            if (!container) return;
+            container.innerHTML = '';
+
+            const sorted = [...notes].sort((a, b) => b.updatedAt - a.updatedAt);
+
+            sorted.forEach(note => {
+                const btn = document.createElement('button');
+                btn.onclick = () => selectNote(note.id);
+                btn.className = `w-full text-left p-3 rounded-xl transition duration-200 flex flex-col gap-1 ${note.id === currentNoteId ? 'bg-indigo-600 text-white shadow-md' : 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-200'}`;
+
+                const titleSpan = document.createElement('span');
+                titleSpan.className = "font-bold text-sm truncate w-full";
+                titleSpan.textContent = note.title || '제목 없는 메모';
+
+                const dateSpan = document.createElement('span');
+                dateSpan.className = `text-[10px] ${note.id === currentNoteId ? 'text-indigo-200' : 'text-gray-400'}`;
+                dateSpan.textContent = new Date(note.updatedAt).toLocaleString('ko-KR', { hour: '2-digit', minute: '2-digit' });
+
+                btn.appendChild(titleSpan);
+                btn.appendChild(dateSpan);
+                container.appendChild(btn);
+            });
+        }
+
+        function selectNote(noteId) {
+            currentNoteId = noteId;
+            const note = notes.find(n => n.id === noteId);
+            if (note) {
+                const titleInput = document.getElementById('note-title-input');
+                const editor = document.getElementById('note-editor');
+                if (titleInput) titleInput.value = note.title;
+                if (editor) editor.innerHTML = note.content;
+            }
+            renderNotesList();
+        }
+
+        function createNewNote() {
+            const newId = 'note-' + Date.now();
+            const newNote = {
+                id: newId,
+                title: '',
+                content: '',
+                updatedAt: Date.now()
+            };
+            notes.push(newNote);
+            saveNotes();
+            selectNote(newId);
+        }
+
+        function deleteCurrentNote() {
+            if (!currentNoteId) return;
+            
+            notes = notes.filter(n => n.id !== currentNoteId);
+            saveNotes();
+            
+            if (notes.length > 0) {
+                selectNote(notes[0].id);
+            } else {
+                createNewNote();
+            }
+            showAlert("메모를 삭제하였습니다.", "info");
+        }
+
+        function onNoteTitleInput() {
+            const current = notes.find(n => n.id === currentNoteId);
+            const titleInput = document.getElementById('note-title-input');
+            if (current && titleInput) {
+                current.title = titleInput.value;
+                current.updatedAt = Date.now();
+                saveNotes();
+                renderNotesList();
+            }
+        }
+
+        function onNoteContentInput() {
+            const current = notes.find(n => n.id === currentNoteId);
+            const editor = document.getElementById('note-editor');
+            if (current && editor) {
+                current.content = editor.innerHTML;
+                current.updatedAt = Date.now();
+                saveNotes();
+            }
+        }
+
+        function execFormat(command, value = null) {
+            document.execCommand(command, false, value);
+            onNoteContentInput();
+        }
+
+        function toggleMobileNotesSidebar() {
+            const sidebar = document.getElementById('notepad-sidebar');
+            if (!sidebar) return;
+            if (sidebar.classList.contains('hidden')) {
+                sidebar.classList.remove('hidden');
+                sidebar.classList.add('block');
+            } else {
+                sidebar.classList.remove('block');
+                sidebar.classList.add('hidden');
+            }
+        }
+
+        // ==================================================
+        // 4. TIMER LOGIC
+        // ==================================================
+        function initAudio() {
+            if (!audioCtx) {
+                try {
+                    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                } catch(e) {
+                    console.warn("이 브라우저에서는 Web Audio API를 완전하게 사용할 수 없습니다.", e);
+                }
+            }
+        }
+
+        function playTone(freq, type, duration) {
+            try {
+                initAudio();
+                if (!audioCtx) return;
+
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+
+                osc.type = type; 
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                
+                gain.gain.setValueAtTime(0.12, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
+
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                osc.start();
+                osc.stop(audioCtx.currentTime + duration);
+            } catch(e) {
+                console.warn("오디오 컨텍스트가 보안 차단 상태입니다.", e);
+            }
+        }
+
+        function triggerActiveAlarm() {
+            let beeps = 0;
+            alarmInterval = setInterval(() => {
+                playTone(880, 'square', 0.2);
+                setTimeout(() => playTone(880, 'square', 0.2), 250);
+                beeps++;
+                if (beeps >= 8) {
+                    clearInterval(alarmInterval);
+                    alarmInterval = null;
+                }
+            }, 1000);
+        }
+
+        function stopAllAlarmSounds() {
+            if (alarmInterval) {
+                clearInterval(alarmInterval);
+                alarmInterval = null;
+            }
+        }
+
+        function startTimerSetup() {
+            const minEl = document.getElementById('timer-min');
+            const secEl = document.getElementById('timer-sec');
+            const mins = minEl ? parseInt(minEl.value) || 0 : 0;
+            const secs = secEl ? parseInt(secEl.value) || 0 : 0;
+
+            timerTotalSeconds = (mins * 60) + secs;
+            if (timerTotalSeconds <= 0) {
+                showAlert("타이머 실행을 위해 최소 1초 이상 설정해 주세요!", "error");
+                return;
+            }
+
+            timerRemainingSeconds = timerTotalSeconds;
+            timerState = 'running';
+
+            const setupPanel = document.getElementById('timer-setup');
+            const displayPanel = document.getElementById('timer-display-panel');
+            if (setupPanel) setupPanel.classList.add('hidden');
+            if (displayPanel) displayPanel.classList.remove('hidden');
+
+            updateTimerDisplay();
+            initAudio();
+
+            if (timerInterval) clearInterval(timerInterval);
+            timerInterval = setInterval(timerTick, 1000);
+        }
+
+        function timerTick() {
+            if (timerState !== 'running') return;
+
+            timerRemainingSeconds--;
+
+            if (timerRemainingSeconds <= 10 && timerRemainingSeconds > 0) {
+                playTone(1800, 'sine', 0.05);
+            }
+
+            updateTimerDisplay();
+
+            if (timerRemainingSeconds <= 0) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+                timerState = 'idle';
+                triggerActiveAlarm();
+                showAlert("설정된 시각에 성공적으로 도착했습니다!", "success");
+            }
+        }
+
+        function updateTimerDisplay() {
+            const display = document.getElementById('timer-time');
+            const progress = document.getElementById('timer-progress');
+            if (!display || !progress) return;
+
+            const m = Math.floor(timerRemainingSeconds / 60);
+            const s = timerRemainingSeconds % 60;
+
+            display.textContent = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+
+            const pct = (timerRemainingSeconds / timerTotalSeconds) * 100;
+            progress.style.width = `${pct}%`;
+
+            if (timerRemainingSeconds <= 30 || pct <= 20) {
+                display.className = "text-8xl sm:text-[120px] font-extrabold text-rose-500 tracking-tight tabular-nums animate-pulse";
+                progress.className = "bg-rose-500 h-full w-full rounded-full transition-all duration-1000 ease-linear";
+            } else {
+                display.className = "text-8xl sm:text-[120px] font-extrabold text-slate-800 tracking-tight tabular-nums";
+                progress.className = "bg-amber-500 h-full w-full rounded-full transition-all duration-1000 ease-linear";
+            }
+        }
+
+        function toggleTimerPlay() {
+            const btnText = document.getElementById('timer-play-text');
+            const icon = document.getElementById('timer-play-icon');
+            if (!btnText || !icon) return;
+
+            if (timerState === 'running') {
+                timerState = 'paused';
+                btnText.textContent = "계속하기";
+                icon.className = "fa-solid fa-play";
+            } else if (timerState === 'paused') {
+                timerState = 'running';
+                btnText.textContent = "일시정지";
+                icon.className = "fa-solid fa-pause";
+            }
+        }
+
+        function resetTimer() {
+            stopAllAlarmSounds();
+
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+
+            timerState = 'idle';
+            const setupPanel = document.getElementById('timer-setup');
+            const displayPanel = document.getElementById('timer-display-panel');
+            if (setupPanel) setupPanel.classList.remove('hidden');
+            if (displayPanel) displayPanel.classList.add('hidden');
+
+            const btnText = document.getElementById('timer-play-text');
+            const icon = document.getElementById('timer-play-icon');
+            if (btnText) btnText.textContent = "일시정지";
+            if (icon) icon.className = "fa-solid fa-pause";
+        }
+
+
+        // ==================================================
+        // 5. DAHANNI / DAHAESSEO (다했니 다했어요) LOGIC
+        // ==================================================
+        function initDahaenniData() {
+            const storedStudents = StorageManager.getItem('dh_students');
+            const storedTasks = StorageManager.getItem('dh_tasks');
+            const storedNotices = StorageManager.getItem('dh_notices');
+            const storedChecks = StorageManager.getItem('dh_checklists');
+            const storedEvent = StorageManager.getItem('dh_event');
+
+            if (storedStudents) {
+                try {
+                    dhStudents = JSON.parse(storedStudents);
+                } catch(e) { dhStudents = []; }
+            }
+            if (dhStudents.length === 0) {
+                dhStudents = [
+                    { id: 'stud-1', num: 1, name: '박예진', code: 'YJ56', cookies: 12, badges: ['👑 모범상'] },
+                    { id: 'stud-2', num: 2, name: '최현빈', code: 'HB78', cookies: 8, badges: ['⚡ 에너지 절약'] },
+                    { id: 'stud-3', num: 3, name: '이서연', code: 'SY34', cookies: 15, badges: ['👑 모범상', '⚡ 에너지 절약'] },
+                    { id: 'stud-4', num: 4, name: '김민준', code: 'MJ12', cookies: 5, badges: [] },
+                    { id: 'stud-5', num: 5, name: '정지우', code: 'JW90', cookies: 19, badges: ['👑 모범상'] }
+                ];
+                saveDahaenni('students');
+            }
+
+            if (storedTasks) {
+                try {
+                    dhTasks = JSON.parse(storedTasks);
+                } catch(e) { dhTasks = []; }
+            }
+            if (dhTasks.length === 0) {
+                dhTasks = [
+                    {
+                        id: 'task-1',
+                        title: '[수학] 수학익힘책 24~25쪽 해결하기',
+                        desc: '푼 모습을 카메라나 사진 파일로 찍어 제출하세요. 깔끔하게 푼 사람에게는 칭찬 쿠키 보상이 주어집니다.',
+                        createdAt: Date.now() - 3600000 * 2,
+                        submissions: {
+                            'stud-1': { status: 'pending', text: '익힘책 모두 풀었습니다. 증명사진 첨부!', file: 'math_homework.png' },
+                            'stud-2': { status: 'completed', text: '진짜 다 풀었어요.', feedback: '참 잘했습니다!', cookies: 2, grade: '매우 잘함' },
+                            'stud-3': { status: 'not-submitted' },
+                            'stud-4': { status: 'rejected', text: '어려워서 반만 함', rejectReason: '나머지 반도 마저 풀어 제출하세요!' },
+                            'stud-5': { status: 'completed', text: '완벽 분석 완료', feedback: '훌륭해요!', cookies: 3, grade: '100점' }
+                        }
+                    }
+                ];
+                saveDahaenni('tasks');
+            }
+
+            if (storedNotices) {
+                try {
+                    dhNotices = JSON.parse(storedNotices);
+                } catch(e) { dhNotices = []; }
+            }
+            if (dhNotices.length === 0) {
+                dhNotices = [
+                    {
+                        id: 'notice-1',
+                        title: '📢 7월 15일 알림장',
+                        content: '1. 내일 1교시 체육 수업은 체육관에서 진행되므로 개인 실내화와 체육복을 지참하세요.\n2. 구강검진 결과지 미제출자는 내일까지 꼭 가져오기.\n3. 독서기록장 작성 주간입니다.',
+                        createdAt: Date.now() - 3600000 * 10,
+                        readStatus: { 'stud-1': true, 'stud-2': true, 'stud-3': false, 'stud-4': false, 'stud-5': true }
+                    }
+                ];
+                saveDahaenni('notices');
+            }
+
+            if (storedChecks) {
+                try {
+                    dhChecklists = JSON.parse(storedChecks);
+                } catch(e) { dhChecklists = []; }
+            }
+            if (dhChecklists.length === 0) {
+                dhChecklists = [
+                    {
+                        id: 'check-1',
+                        title: '🦷 구강검진 동의서 회수 여부',
+                        createdAt: Date.now() - 3600000 * 24,
+                        checks: { 'stud-1': true, 'stud-2': false, 'stud-3': true, 'stud-4': true, 'stud-5': false },
+                        memos: { 'stud-2': '재검진 필요 안내함', 'stud-5': '가정통신문 분실로 재배부' }
+                    }
+                ];
+                saveDahaenni('checklists');
+            }
+
+            if (storedEvent) {
+                try {
+                    dhClassEvent = JSON.parse(storedEvent);
+                } catch(e) { 
+                    dhClassEvent = { title: "신나는 교실 놀이 칭찬 이벤트!", goal: 100 }; 
+                }
+            }
+
+            updateTeacherStats();
+            renderTeacherStudents();
+            renderTeacherTasks();
+            renderTeacherNotices();
+            renderTeacherChecklists();
+            populateStudentLoginDropdown();
+        }
+
+        function saveDahaenni(type) {
+            if (type === 'students') StorageManager.setItem('dh_students', JSON.stringify(dhStudents));
+            if (type === 'tasks') StorageManager.setItem('dh_tasks', JSON.stringify(dhTasks));
+            if (type === 'notices') StorageManager.setItem('dh_notices', JSON.stringify(dhNotices));
+            if (type === 'checklists') StorageManager.setItem('dh_checklists', JSON.stringify(dhChecklists));
+            if (type === 'event') StorageManager.setItem('dh_event', JSON.stringify(dhClassEvent));
+        }
+
+        function switchDahaenniMode(mode) {
+            dhActiveMode = mode;
+            const btnT = document.getElementById('dh-btn-teacher');
+            const btnS = document.getElementById('dh-btn-student');
+            const panelT = document.getElementById('dh-panel-teacher');
+            const panelS = document.getElementById('dh-panel-student');
+
+            if (mode === 'teacher') {
+                btnT.className = "px-4 py-2 rounded-xl text-sm font-bold flex items-center gap-1.5 transition-all bg-white text-slate-800 shadow-sm";
+                btnS.className = "px-4 py-2 rounded-xl text-sm font-bold flex items-center gap-1.5 transition-all text-slate-500";
+                panelT.classList.remove('hidden');
+                panelT.classList.add('block');
+                panelS.classList.add('hidden');
+                panelS.classList.remove('block');
+                updateTeacherStats();
+                renderTeacherStudents();
+                renderTeacherTasks();
+            } else {
+                btnS.className = "px-4 py-2 rounded-xl text-sm font-bold flex items-center gap-1.5 transition-all bg-white text-slate-800 shadow-sm";
+                btnT.className = "px-4 py-2 rounded-xl text-sm font-bold flex items-center gap-1.5 transition-all text-slate-500";
+                panelS.classList.remove('hidden');
+                panelS.classList.add('block');
+                panelT.classList.add('hidden');
+                panelT.classList.remove('block');
+                populateStudentLoginDropdown();
+                if (currentStudentId) {
+                    loadStudentDashboard();
+                } else {
+                    document.getElementById('dh-student-dashboard').classList.add('hidden');
+                    document.getElementById('dh-student-no-auth').classList.remove('hidden');
+                }
+            }
+        }
+
+        function switchCreatorTab(tab) {
+            dhCreatorTab = tab;
+            const tabT = document.getElementById('cre-tab-task');
+            const tabN = document.getElementById('cre-tab-notice');
+            const tabC = document.getElementById('cre-tab-check');
+            const formT = document.getElementById('dh-form-task');
+            const formN = document.getElementById('dh-form-notice');
+            const formC = document.getElementById('dh-form-check');
+
+            [tabT, tabN, tabC].forEach(el => el.className = "flex-grow pb-2 text-sm font-bold text-center border-b-2 border-transparent text-slate-500");
+            [formT, formN, formC].forEach(el => el.className = "space-y-3 hidden");
+
+            if (tab === 'task') {
+                tabT.className = "flex-grow pb-2 text-sm font-bold text-center border-b-2 border-indigo-600 text-indigo-600";
+                formT.className = "space-y-3 block";
+            } else if (tab === 'notice') {
+                tabN.className = "flex-grow pb-2 text-sm font-bold text-center border-b-2 border-emerald-600 text-emerald-600";
+                formN.className = "space-y-3 block";
+            } else if (tab === 'check') {
+                tabC.className = "flex-grow pb-2 text-sm font-bold text-center border-b-2 border-amber-500 text-amber-500";
+                formC.className = "space-y-3 block";
+            }
+        }
+
+        function switchTeacherReviewTab(tab) {
+            dhTeacherReviewTab = tab;
+            const tabTasks = document.getElementById('review-tab-tasks');
+            const tabNotices = document.getElementById('review-tab-notices');
+            const tabChecks = document.getElementById('review-tab-checks');
+            const pTasks = document.getElementById('dh-review-tasks');
+            const pNotices = document.getElementById('dh-review-notices');
+            const pChecks = document.getElementById('dh-review-checks');
+
+            [tabTasks, tabNotices, tabChecks].forEach(el => el.className = "flex-1 py-2 text-xs font-bold text-center rounded-xl transition text-slate-500");
+            [pTasks, pNotices, pChecks].forEach(el => el.className = "space-y-4 hidden");
+
+            if (tab === 'tasks') {
+                tabTasks.className = "flex-1 py-2 text-xs font-bold text-center rounded-xl transition bg-white text-slate-800 shadow-sm";
+                pTasks.className = "space-y-4 block";
+                renderTeacherTasks();
+            } else if (tab === 'notices') {
+                tabNotices.className = "flex-1 py-2 text-xs font-bold text-center rounded-xl transition bg-white text-slate-800 shadow-sm";
+                pNotices.className = "space-y-4 block";
+                renderTeacherNotices();
+            } else if (tab === 'checks') {
+                tabChecks.className = "flex-1 py-2 text-xs font-bold text-center rounded-xl transition bg-white text-slate-800 shadow-sm";
+                pChecks.className = "space-y-4 block";
+                renderTeacherChecklists();
+            }
+        }
+
+        // ==========================================
+        // TEACHER SIDE LOGIC (다했니)
+        // ==========================================
+        function updateTeacherStats() {
+            document.getElementById('dh-stat-students-count').textContent = dhStudents.length;
+            document.getElementById('dh-stat-tasks-count').textContent = dhTasks.length;
+            document.getElementById('dh-stat-notices-count').textContent = dhNotices.length;
+
+            const totalCookies = dhStudents.reduce((acc, curr) => acc + (curr.cookies || 0), 0);
+            const goalText = dhClassEvent.goal;
+            document.getElementById('dh-event-title-display').textContent = dhClassEvent.title;
+            document.getElementById('dh-event-progress-display').textContent = `누계 ${totalCookies} / ${goalText} 🍪 (${Math.round((totalCookies / goalText) * 100)}%)`;
+        }
+
+        function renderTeacherStudents() {
+            const list = document.getElementById('dh-teacher-students-list');
+            if (!list) return;
+            list.innerHTML = '';
+
+            dhStudents.forEach(student => {
+                const div = document.createElement('div');
+                div.className = "flex items-center justify-between p-2.5 bg-white border border-slate-200 rounded-xl text-xs hover:border-indigo-200 transition-colors";
+
+                const profile = document.createElement('div');
+                profile.className = "flex items-center gap-2";
+                profile.innerHTML = `
+                    <span class="w-6 h-6 bg-slate-100 font-bold rounded-lg flex items-center justify-center text-slate-600">${student.num}</span>
+                    <div>
+                        <span class="font-bold text-slate-800">${student.name}</span>
+                        <span class="text-[10px] text-indigo-500 font-mono block">코드: ${student.code}</span>
+                    </div>
+                `;
+
+                const rewardArea = document.createElement('div');
+                rewardArea.className = "flex items-center gap-2";
+                rewardArea.innerHTML = `
+                    <span class="text-[10px] font-bold text-amber-600 bg-amber-50 border border-amber-100 px-1.5 py-0.5 rounded">🍪 ${student.cookies}개</span>
+                    <button onclick="quickGiveCookie('${student.id}')" class="bg-amber-400 hover:bg-amber-500 text-white rounded p-1" title="칭찬 쿠키 1개 즉시 추가">
+                        <i class="fa-solid fa-cookie"></i>+
+                    </button>
+                    <button onclick="deleteStudent('${student.id}')" class="text-slate-300 hover:text-rose-500 p-1" title="학생 삭제">
+                        <i class="fa-solid fa-trash-can"></i>
+                    </button>
+                `;
+
+                div.appendChild(profile);
+                div.appendChild(rewardArea);
+                list.appendChild(div);
+            });
+        }
+
+        function addMockStudent() {
+            const name = prompt("추가할 학생의 이름을 입력해 주세요:");
+            if (!name || name.trim() === '') return;
+
+            const nextNum = dhStudents.length > 0 ? Math.max(...dhStudents.map(s => s.num)) + 1 : 1;
+            const codeChars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+            const randomCode = codeChars.charAt(Math.floor(Math.random() * 26)) + codeChars.charAt(Math.floor(Math.random() * 26)) + Math.floor(Math.random() * 90 + 10);
+
+            const newStudent = {
+                id: 'stud-' + Date.now(),
+                num: nextNum,
+                name: name.trim(),
+                code: randomCode,
+                cookies: 0,
+                badges: []
+            };
+
+            dhStudents.push(newStudent);
+            saveDahaenni('students');
+            updateTeacherStats();
+            renderTeacherStudents();
+            populateStudentLoginDropdown();
+            showAlert(`[${name}] 학생이 초대코드 [${randomCode}]로 등록되었습니다.`, "success");
+        }
+
+        function quickGiveCookie(studentId) {
+            const student = dhStudents.find(s => s.id === studentId);
+            if (student) {
+                student.cookies = (student.cookies || 0) + 1;
+                saveDahaenni('students');
+                updateTeacherStats();
+                renderTeacherStudents();
+                playTone(1200, 'sine', 0.1);
+            }
+        }
+
+        function deleteStudent(studentId) {
+            if (confirm("정말로 이 학생을 명부에서 제거하시겠습니까? 데이터가 초기화됩니다.")) {
+                dhStudents = dhStudents.filter(s => s.id !== studentId);
+                saveDahaenni('students');
+                updateTeacherStats();
+                renderTeacherStudents();
+                populateStudentLoginDropdown();
+                showAlert("학생이 명부에서 성공적으로 삭제되었습니다.", "info");
+            }
+        }
+
+        function setCookieEvent() {
+            const titleInput = document.getElementById('dh-input-event-title');
+            const goalInput = document.getElementById('dh-input-event-goal');
+
+            if (!titleInput || !goalInput) return;
+            const title = titleInput.value.trim();
+            const goal = parseInt(goalInput.value);
+
+            if (title === '' || isNaN(goal) || goal <= 0) {
+                showAlert("올바른 학급 목표 타이틀과 정수 수치를 기재해 주세요.", "error");
+                return;
+            }
+
+            dhClassEvent.title = title;
+            dhClassEvent.goal = goal;
+            saveDahaenni('event');
+            updateTeacherStats();
+            showAlert("학급 공동 목표 챌린지가 갱신되었습니다!", "success");
+        }
+
+        function awardBadgeToAll(icon, badgeName) {
+            const targetName = prompt(`모든 학생에게 [${icon} ${badgeName}] 배지를 수여하시겠습니까? 수여를 원하시면 "확인"을 입력하세요.`);
+            if (targetName === null) return;
+
+            dhStudents.forEach(student => {
+                if (!student.badges) student.badges = [];
+                const fullBadgeName = `${icon} ${badgeName}`;
+                if (!student.badges.includes(fullBadgeName)) {
+                    student.badges.push(fullBadgeName);
+                }
+            });
+
+            saveDahaenni('students');
+            updateTeacherStats();
+            renderTeacherStudents();
+            showAlert(`전체 학생에게 [${badgeName}] 배지가 수여되었습니다.`, "success");
+        }
+
+        // --- Create Tasks, Notices, Checklists ---
+        function createTaskByTeacher() {
+            const titleEl = document.getElementById('dh-input-task-title');
+            const descEl = document.getElementById('dh-input-task-desc');
+
+            if (!titleEl || !descEl) return;
+            const title = titleEl.value.trim();
+            const desc = descEl.value.trim();
+
+            if (title === '') {
+                showAlert("과제 제목은 필수로 기재해야 합니다.", "error");
+                return;
+            }
+
+            const newTask = {
+                id: 'task-' + Date.now(),
+                title: title,
+                desc: desc,
+                createdAt: Date.now(),
+                submissions: {}
+            };
+
+            // Initialize empty status for existing students
+            dhStudents.forEach(s => {
+                newTask.submissions[s.id] = { status: 'not-submitted' };
+            });
+
+            dhTasks.unshift(newTask);
+            saveDahaenni('tasks');
+            updateTeacherStats();
+            renderTeacherTasks();
+
+            titleEl.value = '';
+            descEl.value = '';
+            showAlert("새로운 통합 과제가 성공적으로 출제되었습니다!", "success");
+        }
+
+        function createNoticeByTeacher() {
+            const titleEl = document.getElementById('dh-input-notice-title');
+            const descEl = document.getElementById('dh-input-notice-desc');
+
+            if (!titleEl || !descEl) return;
+            const title = titleEl.value.trim();
+            const desc = descEl.value.trim();
+
+            if (title === '' || desc === '') {
+                showAlert("알림장 타이틀과 내용을 모두 작성해 주세요.", "error");
+                return;
+            }
+
+            const newNotice = {
+                id: 'notice-' + Date.now(),
+                title: title,
+                content: desc,
+                createdAt: Date.now(),
+                readStatus: {}
+            };
+
+            dhStudents.forEach(s => {
+                newNotice.readStatus[s.id] = false;
+            });
+
+            dhNotices.unshift(newNotice);
+            saveDahaenni('notices');
+            updateTeacherStats();
+            renderTeacherNotices();
+
+            titleEl.value = '';
+            descEl.value = '';
+            showAlert("학급 푸시 알림장이 배포 완료되었습니다.", "success");
+        }
+
+        function createChecklistByTeacher() {
+            const titleEl = document.getElementById('dh-input-check-title');
+            if (!titleEl) return;
+            const title = titleEl.value.trim();
+
+            if (title === '') {
+                showAlert("체크리스트 이름을 바르게 입력하세요.", "error");
+                return;
+            }
+
+            const newCheck = {
+                id: 'check-' + Date.now(),
+                title: title,
+                createdAt: Date.now(),
+                checks: {},
+                memos: {}
+            };
+
+            dhStudents.forEach(s => {
+                newCheck.checks[s.id] = false;
+                newCheck.memos[s.id] = '';
+            });
+
+            dhChecklists.unshift(newCheck);
+            saveDahaenni('checklists');
+            renderTeacherChecklists();
+
+            titleEl.value = '';
+            showAlert("교사 전용 업무 체크리스트가 준비되었습니다.", "success");
+        }
+
+        // --- Render Submissions Review ---
+        function renderTeacherTasks() {
+            const container = document.getElementById('dh-teacher-tasks-container');
+            if (!container) return;
+            container.innerHTML = '';
+
+            if (dhTasks.length === 0) {
+                container.innerHTML = `<p class="text-xs text-gray-400 text-center py-6">진행 중인 과제가 아직 출제되지 않았습니다.</p>`;
+                return;
+            }
+
+            dhTasks.forEach(task => {
+                // Determine header status colors matching video explanation
+                // Yellow: No submissions, Pink: Has pending unchecked submissions, Grey: Checked and all done
+                let pendingCount = 0;
+                let submittedCount = 0;
+                let totalStudents = dhStudents.length;
+
+                dhStudents.forEach(s => {
+                    const sub = task.submissions[s.id] || { status: 'not-submitted' };
+                    if (sub.status === 'pending') pendingCount++;
+                    if (sub.status === 'completed' || sub.status === 'pending' || sub.status === 'rejected') submittedCount++;
+                });
+
+                let borderStyle = "border-amber-200 bg-amber-50/50";
+                let statusBadge = `<span class="bg-amber-100 text-amber-800 text-[10px] px-2 py-0.5 rounded-full font-bold">🟡 미제출 상태</span>`;
+
+                if (pendingCount > 0) {
+                    borderStyle = "border-pink-300 bg-pink-50/30 animate-pulse";
+                    statusBadge = `<span class="bg-pink-100 text-pink-800 text-[10px] px-2 py-0.5 rounded-full font-bold">💗 검사 대기 (${pendingCount}명)</span>`;
+                } else if (submittedCount === totalStudents && pendingCount === 0) {
+                    borderStyle = "border-slate-200 bg-slate-50";
+                    statusBadge = `<span class="bg-slate-200 text-slate-600 text-[10px] px-2 py-0.5 rounded-full font-bold">⚪ 확인 완료</span>`;
+                }
+
+                const card = document.createElement('div');
+                card.className = `p-4 rounded-2xl border-2 ${borderStyle} transition-all space-y-3`;
+
+                const header = document.createElement('div');
+                header.className = "flex justify-between items-start gap-2";
+                header.innerHTML = `
+                    <div>
+                        <h4 class="font-bold text-slate-800 text-sm">${task.title}</h4>
+                        <p class="text-xs text-gray-500 mt-1">${task.desc || '설명 없음'}</p>
+                    </div>
+                    <div class="flex flex-col items-end gap-1 shrink-0">
+                        ${statusBadge}
+                        <button onclick="deleteTaskByTeacher('${task.id}')" class="text-slate-400 hover:text-rose-500 text-xs mt-1" title="과제 영구 삭제">
+                            <i class="fa-solid fa-trash-can"></i> 삭제
+                        </button>
+                    </div>
+                `;
+                card.appendChild(header);
+
+                const gridTitle = document.createElement('div');
+                gridTitle.className = "text-xs font-bold text-slate-600 border-t pt-2.5";
+                gridTitle.textContent = "학생별 현황 (클릭 시 피드백 및 쿠키 수여)";
+                card.appendChild(gridTitle);
+
+                const grid = document.createElement('div');
+                grid.className = "grid grid-cols-2 sm:grid-cols-5 gap-2";
+
+                dhStudents.forEach(student => {
+                    const sub = task.submissions[student.id] || { status: 'not-submitted' };
+                    const cell = document.createElement('button');
+                    cell.onclick = () => openGradeDialog(task.id, student.id);
+                    
+                    let cellClass = "p-2 rounded-xl text-center border text-xs font-bold transition-all hover:scale-105 ";
+                    let statusLabel = "";
+
+                    if (sub.status === 'not-submitted') {
+                        cellClass += "bg-amber-100 text-amber-800 border-amber-200 hover:bg-amber-200";
+                        statusLabel = "미제출";
+                    } else if (sub.status === 'pending') {
+                        cellClass += "bg-pink-500 text-white border-pink-600 shadow-md shadow-pink-100 hover:bg-pink-600";
+                        statusLabel = "검사대기";
+                    } else if (sub.status === 'completed') {
+                        cellClass += "bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100";
+                        statusLabel = `확인완료 🍪${sub.cookies || 1}`;
+                    } else if (sub.status === 'rejected') {
+                        cellClass += "bg-rose-50 text-rose-800 border-rose-200 hover:bg-rose-100";
+                        statusLabel = "다시하기";
+                    }
+
+                    cell.className = cellClass;
+                    cell.innerHTML = `
+                        <div class="truncate">${student.name}</div>
+                        <div class="text-[10px] font-medium opacity-80">${statusLabel}</div>
+                    `;
+                    grid.appendChild(cell);
+                });
+
+                card.appendChild(grid);
+                container.appendChild(card);
+            });
+        }
+
+        function deleteTaskByTeacher(taskId) {
+            if (confirm("과제를 완전히 삭제하시겠습니까? 학생들의 제출 기록도 함께 소멸됩니다.")) {
+                dhTasks = dhTasks.filter(t => t.id !== taskId);
+                saveDahaenni('tasks');
+                updateTeacherStats();
+                renderTeacherTasks();
+                showAlert("과제가 영구 소멸되었습니다.", "info");
+            }
+        }
+
+        function openGradeDialog(taskId, studentId) {
+            const task = dhTasks.find(t => t.id === taskId);
+            const student = dhStudents.find(s => s.id === studentId);
+            if (!task || !student) return;
+
+            const sub = task.submissions[student.id] || { status: 'not-submitted' };
+            
+            let infoMsg = `[${student.name}] 학생의 과제 제출 정보\n`;
+            infoMsg += `--------------------------------------\n`;
+            infoMsg += `상태: ${sub.status === 'pending' ? '제출 완료 (검사대기)' : sub.status === 'completed' ? '검사 완료' : sub.status === 'rejected' ? '다시하기 (반려됨)' : '미제출'}\n`;
+            if (sub.text) infoMsg += `제출내용: "${sub.text}"\n`;
+            if (sub.file) infoMsg += `첨부파일: [📷 이미지 파일 등록됨]\n`;
+            if (sub.feedback) infoMsg += `이전 피드백: "${sub.feedback}"\n`;
+            if (sub.rejectReason) infoMsg += `반려사유: "${sub.rejectReason}"\n`;
+            infoMsg += `--------------------------------------\n`;
+            infoMsg += `선택 옵션을 번호로 입력하세요:\n`;
+            infoMsg += `1. 과제 승인 및 피드백 작성 (칭찬 쿠키 보상 부여)\n`;
+            infoMsg += `2. 다시하기 (반려 및 사유 전송)\n`;
+            infoMsg += `3. 취소`;
+
+            const choice = prompt(infoMsg, "1");
+            if (choice === "1") {
+                const feedback = prompt("학생에게 보낼 피드백(칭찬)을 작성하세요:", sub.feedback || "참 잘했습니다!");
+                if (feedback === null) return;
+
+                const cookieStr = prompt("지급할 칭찬 쿠키 개수를 입력하세요 (1 ~ 3개):", "1");
+                const cookies = parseInt(cookieStr) || 1;
+
+                const grade = prompt("기록할 등급 또는 점수를 작성하세요 (선택 사항):", sub.grade || "매우 잘함");
+
+                // Update status
+                sub.status = 'completed';
+                sub.feedback = feedback;
+                sub.cookies = cookies;
+                sub.grade = grade || '확인';
+                
+                // Add cookie rewards to student total
+                student.cookies = (student.cookies || 0) + cookies;
+
+                saveDahaenni('students');
+                saveDahaenni('tasks');
+                updateTeacherStats();
+                renderTeacherStudents();
+                renderTeacherTasks();
+                triggerConfettiExplosion();
+                playTone(1000, 'sine', 0.15);
+                showAlert(`[${student.name}] 과제 승인 완료! 쿠키 ${cookies}개가 지급되었습니다.`, "success");
+
+            } else if (choice === "2") {
+                const reason = prompt("반려 사유를 작성해 주세요 (학생 화면에 '다시하기'로 나타납니다):", sub.rejectReason || "내용 보강이 필요합니다.");
+                if (reason === null) return;
+
+                sub.status = 'rejected';
+                sub.rejectReason = reason;
+
+                saveDahaenni('tasks');
+                renderTeacherTasks();
+                showAlert(`[${student.name}] 학생에게 과제를 반려(다시하기) 처리했습니다.`, "info");
+            }
+        }
+
+        // --- Render Notices Review ---
+        function renderTeacherNotices() {
+            const container = document.getElementById('dh-teacher-notices-container');
+            if (!container) return;
+            container.innerHTML = '';
+
+            if (dhNotices.length === 0) {
+                container.innerHTML = `<p class="text-xs text-gray-400 text-center py-6">발송된 알림장이 없습니다.</p>`;
+                return;
+            }
+
+            dhNotices.forEach(notice => {
+                const total = dhStudents.length;
+                const readCount = dhStudents.filter(s => notice.readStatus && notice.readStatus[s.id]).length;
+                const isAllRead = (total > 0 && readCount === total);
+
+                const card = document.createElement('div');
+                card.className = `p-4 rounded-2xl border-2 ${isAllRead ? 'border-slate-200 bg-slate-50' : 'border-emerald-200 bg-emerald-50/20'} space-y-3`;
+
+                const header = document.createElement('div');
+                header.className = "flex justify-between items-start gap-2 border-b pb-2";
+                header.innerHTML = `
+                    <div>
+                        <h4 class="font-bold text-slate-800 text-sm">${notice.title}</h4>
+                        <p class="text-xs text-gray-500 whitespace-pre-line mt-1">${notice.content}</p>
+                    </div>
+                    <div class="flex flex-col items-end shrink-0">
+                        <span class="text-[10px] font-bold ${isAllRead ? 'bg-slate-200 text-slate-600' : 'bg-emerald-100 text-emerald-800'} px-2.5 py-0.5 rounded-full">
+                            확인현황: ${readCount} / ${total}명 읽음
+                        </span>
+                        <button onclick="deleteNoticeByTeacher('${notice.id}')" class="text-slate-400 hover:text-rose-500 text-xs mt-1">삭제</button>
+                    </div>
+                `;
+                card.appendChild(header);
+
+                // Student reading list grid
+                const readerGrid = document.createElement('div');
+                readerGrid.className = "grid grid-cols-2 sm:grid-cols-5 gap-1.5";
+
+                dhStudents.forEach(s => {
+                    const isRead = notice.readStatus && notice.readStatus[s.id];
+                    const item = document.createElement('div');
+                    item.className = `text-[10px] p-1.5 rounded-lg border text-center font-bold ${isRead ? 'bg-slate-100 text-slate-400 line-through' : 'bg-emerald-50 text-emerald-800 border-emerald-100'}`;
+                    item.textContent = `${s.name} (${isRead ? '확인' : '미확인'})`;
+                    readerGrid.appendChild(item);
+                });
+
+                card.appendChild(readerGrid);
+                container.appendChild(card);
+            });
+        }
+
+        function deleteNoticeByTeacher(id) {
+            if (confirm("알림장을 전면 삭제합니까?")) {
+                dhNotices = dhNotices.filter(n => n.id !== id);
+                saveDahaenni('notices');
+                updateTeacherStats();
+                renderTeacherNotices();
+                showAlert("알림장을 삭제하였습니다.", "info");
+            }
+        }
+
+        // --- Render Checklist Review ---
+        function renderTeacherChecklists() {
+            const container = document.getElementById('dh-teacher-checks-container');
+            if (!container) return;
+            container.innerHTML = '';
+
+            if (dhChecklists.length === 0) {
+                container.innerHTML = `<p class="text-xs text-gray-400 text-center py-6">체크리스트 정보가 없습니다.</p>`;
+                return;
+            }
+
+            dhChecklists.forEach(listData => {
+                const checkedCount = dhStudents.filter(s => listData.checks && listData.checks[s.id]).length;
+
+                const card = document.createElement('div');
+                card.className = "p-4 rounded-2xl border border-slate-200 bg-white space-y-3 shadow-sm";
+
+                const header = document.createElement('div');
+                header.className = "flex justify-between items-center border-b pb-2";
+                header.innerHTML = `
+                    <div>
+                        <h4 class="font-bold text-slate-800 text-sm">📋 ${listData.title}</h4>
+                        <span class="text-[10px] text-amber-600 bg-amber-50 font-bold px-2 py-0.5 rounded-lg">전체 수합현황: ${checkedCount} / ${dhStudents.length}명 체크</span>
+                    </div>
+                    <button onclick="deleteChecklistByTeacher('${listData.id}')" class="text-slate-400 hover:text-rose-500 text-xs">삭제</button>
+                `;
+                card.appendChild(header);
+
+                // Check Matrix Rows
+                const rows = document.createElement('div');
+                rows.className = "space-y-1.5";
+
+                dhStudents.forEach(student => {
+                    const isChecked = listData.checks && listData.checks[student.id];
+                    const memo = (listData.memos && listData.memos[student.id]) || '';
+
+                    const row = document.createElement('div');
+                    row.className = "flex items-center justify-between bg-slate-50 p-2 rounded-xl text-xs gap-4";
+
+                    const left = document.createElement('label');
+                    left.className = "flex items-center gap-2 cursor-pointer font-bold text-slate-700";
+                    
+                    const cb = document.createElement('input');
+                    cb.type = 'checkbox';
+                    cb.checked = isChecked;
+                    cb.className = "w-4 h-4 rounded text-amber-500 focus:ring-amber-400";
+                    cb.onchange = (e) => {
+                        listData.checks[student.id] = e.target.checked;
+                        saveDahaenni('checklists');
+                        renderTeacherChecklists();
+                    };
+
+                    const nameSpan = document.createElement('span');
+                    nameSpan.textContent = `${student.num}번 ${student.name}`;
+                    if (isChecked) nameSpan.className = "text-slate-400 line-through";
+
+                    left.appendChild(cb);
+                    left.appendChild(nameSpan);
+
+                    const right = document.createElement('div');
+                    right.className = "flex items-center gap-2 flex-grow max-w-[280px]";
+                    
+                    const memoInput = document.createElement('input');
+                    memoInput.type = "text";
+                    memoInput.value = memo;
+                    memoInput.placeholder = "상세 기록 및 메모";
+                    memoInput.className = "w-full text-[11px] p-1 border rounded bg-white focus:outline-none focus:border-amber-400";
+                    memoInput.onchange = (e) => {
+                        listData.memos[student.id] = e.target.value.trim();
+                        saveDahaenni('checklists');
+                    };
+
+                    right.appendChild(memoInput);
+
+                    row.appendChild(left);
+                    row.appendChild(right);
+                    rows.appendChild(row);
+                });
+
+                card.appendChild(rows);
+                container.appendChild(card);
+            });
+        }
+
+        function deleteChecklistByTeacher(id) {
+            if (confirm("해당 체크리스트를 완전히 제거하겠습니까?")) {
+                dhChecklists = dhChecklists.filter(c => c.id !== id);
+                saveDahaenni('checklists');
+                renderTeacherChecklists();
+                showAlert("체크리스트가 정상적으로 소멸되었습니다.", "info");
+            }
+        }
+
+
+        // ==========================================
+        // STUDENT SIDE LOGIC (다했어요)
+        // ==========================================
+        function populateStudentLoginDropdown() {
+            const select = document.getElementById('dh-student-login-select');
+            if (!select) return;
+            select.innerHTML = '<option value="" disabled selected>학생 계정 빠른 선택</option>';
+
+            dhStudents.forEach(student => {
+                const opt = document.createElement('option');
+                opt.value = student.id;
+                opt.textContent = `${student.num}번 ${student.name} (코드: ${student.code})`;
+                select.appendChild(opt);
+            });
+        }
+
+        function onStudentLoginSelectChange() {
+            const select = document.getElementById('dh-student-login-select');
+            const codeInput = document.getElementById('dh-student-code-input');
+            if (!select || !codeInput) return;
+
+            const studentId = select.value;
+            const student = dhStudents.find(s => s.id === studentId);
+            if (student) {
+                codeInput.value = student.code;
+            }
+        }
+
+        function loginByStudentCode() {
+            const codeInput = document.getElementById('dh-student-code-input');
+            if (!codeInput) return;
+            const entered = codeInput.value.trim().toUpperCase();
+
+            if (entered === '') {
+                showAlert("초대코드를 입력해 주세요.", "error");
+                return;
+            }
+
+            const student = dhStudents.find(s => s.code.toUpperCase() === entered);
+            if (student) {
+                currentStudentId = student.id;
+                loadStudentDashboard();
+                showAlert(`[${student.name}] 학생 대시보드로 로그인되었습니다.`, "success");
+            } else {
+                showAlert("일치하는 학생 초대코드를 찾을 수 없습니다. (선생님 모드에서 코드를 먼저 확인하세요)", "error");
+            }
+        }
+
+        function loadStudentDashboard() {
+            const student = dhStudents.find(s => s.id === currentStudentId);
+            if (!student) return;
+
+            // Show Panel Areas
+            document.getElementById('dh-student-no-auth').classList.add('hidden');
+            const dash = document.getElementById('dh-student-dashboard');
+            dash.classList.remove('hidden');
+            dash.classList.add('block');
+
+            // Render Profile Display
+            document.getElementById('dh-student-name-display').textContent = student.name;
+            document.getElementById('dh-student-code-display').textContent = `초대코드: ${student.code}`;
+            document.getElementById('dh-student-cookies-display').textContent = `🍪 ${student.cookies || 0}개`;
+            document.getElementById('dh-student-badges-display').textContent = `🎖️ ${(student.badges || []).length}개`;
+
+            // Class progress bar updates
+            const totalCookies = dhStudents.reduce((acc, curr) => acc + (curr.cookies || 0), 0);
+            const goal = dhClassEvent.goal;
+            const pct = Math.min(100, Math.round((totalCookies / goal) * 100));
+            document.getElementById('dh-student-event-goal-text').textContent = `${totalCookies} / ${goal} 🍪 (${pct}%)`;
+            document.getElementById('dh-student-event-progress').style.width = `${pct}%`;
+            document.getElementById('dh-student-event-desc-text').textContent = `우리 반 학급 챌린지: "${dhClassEvent.title}"`;
+
+            // Badge displays
+            const badgeContainer = document.getElementById('dh-student-badges-container');
+            const badgeList = document.getElementById('dh-student-badges-list');
+            
+            if (student.badges && student.badges.length > 0) {
+                badgeContainer.classList.remove('hidden');
+                badgeList.innerHTML = '';
+                student.badges.forEach(b => {
+                    const bspan = document.createElement('span');
+                    bspan.className = "bg-white text-slate-800 font-bold text-xs px-3 py-1.5 rounded-full border border-slate-200 shadow-sm flex items-center gap-1.5 animate-bounce";
+                    bspan.textContent = b;
+                    badgeList.appendChild(bspan);
+                });
+            } else {
+                badgeList.innerHTML = `<p class="text-xs text-gray-400">수여된 배지가 없습니다. 분발해 보세요!</p>`;
+            }
+
+            renderStudentTasks();
+            renderStudentNotices();
+        }
+
+        // --- Render Student Specific Assignments ---
+        function renderStudentTasks() {
+            const container = document.getElementById('dh-student-tasks-list');
+            if (!container) return;
+            container.innerHTML = '';
+
+            const availableTasks = dhTasks;
+            if (availableTasks.length === 0) {
+                container.innerHTML = `<p class="text-xs text-gray-400 text-center py-6">선생님이 출제하신 과제가 없습니다.</p>`;
+                return;
+            }
+
+            availableTasks.forEach(task => {
+                const sub = task.submissions[currentStudentId] || { status: 'not-submitted' };
+
+                const card = document.createElement('div');
+                card.className = "bg-white p-4 rounded-2xl border shadow-sm space-y-3";
+
+                let headerHtml = `<h4 class="font-bold text-slate-800 text-sm">${task.title}</h4>`;
+                headerHtml += `<p class="text-xs text-gray-500 mt-1">${task.desc}</p>`;
+                card.innerHTML = headerHtml;
+
+                // Status Block
+                const statusBox = document.createElement('div');
+                statusBox.className = "flex flex-wrap items-center justify-between text-xs gap-2 pt-2 border-t";
+
+                let badgeHtml = "";
+                let formHtml = document.createElement('div');
+                formHtml.className = "w-full space-y-2 mt-2";
+
+                if (sub.status === 'not-submitted') {
+                    badgeHtml = `<span class="bg-amber-100 text-amber-800 font-bold px-2.5 py-1 rounded-full text-[10px]">🟡 미제출 (과제 미완료)</span>`;
+                    
+                    formHtml.innerHTML = `
+                        <input type="text" id="sub-text-${task.id}" placeholder="선생님께 남길 말 또는 풀이 결과 서술" class="w-full text-xs p-2 border rounded-xl focus:ring-1 focus:ring-indigo-400 focus:outline-none">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-[10px] text-gray-400"><i class="fa-solid fa-camera"></i> 사진 등록 (모의 첨부 지원)</span>
+                            <button onclick="submitHomeworkByStudent('${task.id}')" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-4 py-2 rounded-xl text-xs flex items-center gap-1">
+                                <span>🚀</span> 다했어요! 제출하기
+                            </button>
+                        </div>
+                    `;
+                } else if (sub.status === 'pending') {
+                    badgeHtml = `<span class="bg-pink-100 text-pink-800 font-bold px-2.5 py-1 rounded-full text-[10px]">💗 확인 중 (제출완료)</span>`;
+                    formHtml.innerHTML = `
+                        <div class="bg-slate-50 p-2.5 rounded-xl border">
+                            <p class="text-[11px] text-slate-600 font-medium">제출 내용: "${sub.text || '내용 없음'}"</p>
+                            <p class="text-[10px] text-indigo-500 mt-1">선생님이 확인하시는 대로 쿠키가 적립됩니다.</p>
+                        </div>
+                    `;
+                } else if (sub.status === 'completed') {
+                    badgeHtml = `<span class="bg-emerald-100 text-emerald-800 font-bold px-2.5 py-1 rounded-full text-[10px]">🟢 검사 완료 (참 잘했어요!)</span>`;
+                    formHtml.innerHTML = `
+                        <div class="bg-emerald-50/50 p-2.5 border border-emerald-100 rounded-xl space-y-1">
+                            <p class="text-[11px] text-emerald-900 font-bold">선생님 칭찬 피드백: "${sub.feedback || '우수합니다.'}"</p>
+                            <p class="text-[11px] text-emerald-700 font-bold">등급: ${sub.grade || '통과'} | 지급받은 쿠키: 🍪 ${sub.cookies || 1}개</p>
+                        </div>
+                    `;
+                } else if (sub.status === 'rejected') {
+                    badgeHtml = `<span class="bg-rose-100 text-rose-800 font-bold px-2.5 py-1 rounded-full text-[10px]">🔴 다시하기 (반려됨)</span>`;
+                    formHtml.innerHTML = `
+                        <div class="bg-rose-50 p-2.5 border border-rose-100 rounded-xl space-y-2 mb-2">
+                            <p class="text-[11px] text-rose-900 font-bold">반려 사유: "${sub.rejectReason || '다시 제출해 주세요.'}"</p>
+                        </div>
+                        <input type="text" id="sub-text-${task.id}" placeholder="내용을 보강하여 다시 제출하세요." class="w-full text-xs p-2 border rounded-xl focus:ring-1 focus:ring-indigo-400 focus:outline-none">
+                        <button onclick="submitHomeworkByStudent('${task.id}')" class="w-full bg-rose-500 hover:bg-rose-600 text-white font-bold py-2 rounded-xl text-xs">
+                            <i class="fa-solid fa-rotate-left"></i> 보강하여 다시 제출하기!
+                        </button>
+                    `;
+                }
+
+                statusBox.innerHTML = `
+                    <span class="text-xs font-bold text-gray-500">제출상태:</span>
+                    ${badgeHtml}
+                `;
+
+                card.appendChild(statusBox);
+                card.appendChild(formHtml);
+                container.appendChild(card);
+            });
+        }
+
+        function submitHomeworkByStudent(taskId) {
+            const input = document.getElementById(`sub-text-${taskId}`);
+            if (!input) return;
+            const text = input.value.trim();
+
+            const task = dhTasks.find(t => t.id === taskId);
+            if (task) {
+                task.submissions[currentStudentId] = {
+                    status: 'pending',
+                    text: text || '과제 수행 완료했습니다!',
+                    file: 'homework_mock_file.png',
+                    submittedAt: Date.now()
+                };
+
+                saveDahaenni('tasks');
+                loadStudentDashboard();
+                showAlert("과제가 제출되었습니다. 교사 검사 대기 상태입니다.", "success");
+            }
+        }
+
+        // --- Render Student Specific Announcements ---
+        function renderStudentNotices() {
+            const container = document.getElementById('dh-student-notices-list');
+            if (!container) return;
+            container.innerHTML = '';
+
+            const availableNotices = dhNotices;
+            if (availableNotices.length === 0) {
+                container.innerHTML = `<p class="text-xs text-gray-400 text-center py-6">안내된 알림장이 없습니다.</p>`;
+                return;
+            }
+
+            availableNotices.forEach(notice => {
+                const isRead = notice.readStatus && notice.readStatus[currentStudentId];
+
+                const card = document.createElement('div');
+                card.className = `p-4 rounded-2xl border shadow-sm space-y-2.5 transition-colors ${isRead ? 'bg-slate-50 border-slate-100 text-slate-400' : 'bg-white border-emerald-100'}`;
+
+                card.innerHTML = `
+                    <div class="flex items-center justify-between">
+                        <h4 class="font-bold text-sm text-slate-800">${notice.title}</h4>
+                        <span class="text-[10px] font-bold ${isRead ? 'bg-slate-200 text-slate-500' : 'bg-emerald-100 text-emerald-800'} px-2 py-0.5 rounded-full">
+                            ${isRead ? '읽음 완료' : '미수신'}
+                        </span>
+                    </div>
+                    <p class="text-xs leading-relaxed whitespace-pre-line">${notice.content}</p>
+                `;
+
+                if (!isRead) {
+                    const confirmBtn = document.createElement('button');
+                    confirmBtn.onclick = () => confirmNoticeReceipt(notice.id);
+                    confirmBtn.className = "w-full bg-emerald-500 hover:bg-emerald-600 text-white font-bold py-2 rounded-xl text-xs flex items-center justify-center gap-1.5 transition";
+                    confirmBtn.innerHTML = `<i class="fa-solid fa-circle-check"></i> 네, 확인했습니다!`;
+                    card.appendChild(confirmBtn);
+                } else {
+                    const checkMark = document.createElement('div');
+                    checkMark.className = "text-[11px] text-slate-400 font-bold flex items-center justify-center gap-1 py-1 bg-slate-100/50 rounded-xl";
+                    checkMark.innerHTML = `<i class="fa-solid fa-check-double text-emerald-500"></i> 이 알림장 내용을 숙지하였습니다.`;
+                    card.appendChild(checkMark);
+                }
+
+                container.appendChild(card);
+            });
+        }
+
+        function confirmNoticeReceipt(noticeId) {
+            const notice = dhNotices.find(n => n.id === noticeId);
+            if (notice) {
+                if (!notice.readStatus) notice.readStatus = {};
+                notice.readStatus[currentStudentId] = true;
+
+                saveDahaenni('notices');
+                loadStudentDashboard();
+                playTone(1400, 'sine', 0.08);
+                showAlert("알림장 확인 서명을 완료하였습니다.", "success");
+            }
+        }
+    </script>
+</body>
+</html>
